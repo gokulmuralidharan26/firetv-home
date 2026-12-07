@@ -20,7 +20,7 @@
 
 ## 1. Get the APK
 
-**Already built:** [`dist/FireHome-v1.1.apk`](dist/FireHome-v1.1.apk). Skip to step 2.
+**Already built:** [`dist/FireHome-v1.2.apk`](dist/FireHome-v1.2.apk). Skip to step 2.
 
 To build it yourself after changing the code:
 

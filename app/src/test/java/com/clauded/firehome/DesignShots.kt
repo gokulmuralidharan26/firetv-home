@@ -54,15 +54,16 @@ class DesignShots {
         return BitmapDrawable(ctx.resources, bmp)
     }
 
+    /** Mirrors the TV: Instagram has a gradient banner, Appstore-style apps only a square icon, HBO Max not installed. */
     private fun recentTiles(): List<TileView> {
         val apps = listOf(
-            Triple("Netflix", banner("NETFLIX", 0xFF000000.toInt(), 0xFFE50914.toInt()), null),
-            Triple("YouTube", banner("YouTube", 0xFF0F0F0F.toInt()), null),
-            Triple("Prime Video", banner("prime video", 0xFF00A8E1.toInt()), null),
+            Triple("Instagram", null, icon(0xFFE1306C.toInt())),
             Triple("Spotify", banner("Spotify", 0xFF121212.toInt(), 0xFF1DB954.toInt()), null),
-            Triple("HBO Max", banner("max", 0xFF002BE7.toInt()), null),
+            Triple("Netflix", banner("NETFLIX", 0xFFFFFFFF.toInt(), 0xFFE50914.toInt()), null),
+            Triple("Prime Video", banner("prime video", 0xFF00A8E1.toInt()), null),
             Triple("Hulu", banner("hulu", 0xFF0B0C0F.toInt(), 0xFF1CE783.toInt()), null),
-            Triple("Silk Browser", null, icon(0xFF3D7BF7.toInt())),
+            Triple("Disney+", banner("Disney+", 0xFF0E1A5C.toInt()), null),
+            Triple("HBO Max", null, null),
         )
         val tiles = apps.map { (l, b, i) -> TileView(ctx, l, b, i, HomeView.TILE_DP, {}) }
         return tiles + TileView(ctx, "All Apps", null, DotsDrawable(), HomeView.TILE_DP, {})

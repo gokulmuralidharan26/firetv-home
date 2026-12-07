@@ -68,6 +68,37 @@ object Backdrop {
     @Volatile var credit: String = ""
 }
 
+/** Picks an app's brand colour from its icon, for tiles that only have a square icon. */
+object IconColor {
+    /** The average of the icon's clearly coloured pixels, or null if it's mostly white/grey/black. */
+    fun of(d: Drawable): Int? {
+        if (d is DotsDrawable) return null
+        return try {
+            val n = 32
+            val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            val copy = d.constantState?.newDrawable()?.mutate() ?: d
+            copy.setBounds(0, 0, n, n); copy.draw(Canvas(bmp))
+            var r = 0L; var g = 0L; var b = 0L; var colored = 0; var opaque = 0
+            val hsv = FloatArray(3)
+            for (y in 0 until n) for (x in 0 until n) {
+                val px = bmp.getPixel(x, y)
+                if (Color.alpha(px) < 200) continue
+                opaque++
+                Color.colorToHSV(px, hsv)
+                if (hsv[1] > 0.35f && hsv[2] > 0.25f) { r += Color.red(px); g += Color.green(px); b += Color.blue(px); colored++ }
+            }
+            if (opaque == 0 || colored < opaque * 0.25f) null
+            else Color.rgb((r / colored).toInt(), (g / colored).toInt(), (b / colored).toInt())
+        } catch (e: Exception) { null }
+    }
+
+    /** Lighter (amount > 0) or darker (amount < 0) version of a colour. */
+    fun shade(color: Int, amount: Float): Int {
+        val f = { v: Int -> (if (amount >= 0) v + (255 - v) * amount else v * (1 + amount)).toInt().coerceIn(0, 255) }
+        return Color.rgb(f(Color.red(color)), f(Color.green(color)), f(Color.blue(color)))
+    }
+}
+
 /** Nine dots: the "All Apps" symbol. Drawn in code so it stays crisp at any size. */
 class DotsDrawable(private val color: Int = 0xE6FFFFFF.toInt()) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@DotsDrawable.color }
@@ -110,12 +141,33 @@ class TileView(c: Context, val label: String, banner: Drawable?, icon: Drawable?
             card.background = GradientDrawable().apply { setColor(0xFF1C1C1E.toInt()); cornerRadius = radius }
             card.addView(ImageView(c).apply { setImageDrawable(banner); scaleType = ImageView.ScaleType.CENTER_CROP },
                 FrameLayout.LayoutParams(-1, -1))
+        } else if (icon != null) {
+            // Square icon only: give the card the app's own colour and show the icon large,
+            // with rounded corners, so it reads like a proper app tile.
+            val brand = IconColor.of(icon)
+            card.background = if (brand != null)
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(IconColor.shade(brand, 0.10f), IconColor.shade(brand, -0.38f)))
+                    .apply { cornerRadius = radius }
+            else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF2323236.toInt(), 0xF21E1E21.toInt()))
+                .apply { cornerRadius = radius; setStroke(D.dp(c, 1), 0x26FFFFFF) }
+            val s = (h * (if (icon is DotsDrawable) 0.40f else 0.56f)).toInt()
+            card.addView(ImageView(c).apply {
+                setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER
+                if (icon !is DotsDrawable) {
+                    background = GradientDrawable().apply { setColor(0x00000000); cornerRadius = s * 0.22f }
+                    clipToOutline = true; elevation = D.dp(c, 3f)
+                }
+            }, FrameLayout.LayoutParams(s, s, Gravity.CENTER))
         } else {
-            card.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xF2323236.toInt(), 0xF21E1E21.toInt())).apply { cornerRadius = radius; setStroke(D.dp(c, 1), 0x26FFFFFF) }
-            val s = (h * 0.40f).toInt()
-            card.addView(ImageView(c).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER },
-                FrameLayout.LayoutParams(s, s, Gravity.CENTER))
+            // App not installed yet: its name, and a hint that OK opens the Appstore
+            card.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC2A2A2E.toInt(), 0xCC1A1A1D.toInt()))
+                .apply { cornerRadius = radius; setStroke(D.dp(c, 1), 0x26FFFFFF) }
+            card.addView(LinearLayout(c).apply {
+                orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(D.text(c, label, 16f, D.TEXT_1, "SemiBold").apply { setShadowLayer(0f, 0f, 0f, 0) })
+                addView(D.text(c, "Get in Appstore", 10f, D.TEXT_3, "Medium", tracking = 0.04f)
+                    .apply { setShadowLayer(0f, 0f, 0f, 0); setPadding(0, D.dp(c, 6), 0, 0) })
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         }
         shine.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x00FFFFFF, 0x40FFFFFF, 0x00FFFFFF))
         shine.rotation = 18f; shine.alpha = 0f
@@ -246,16 +298,17 @@ class HomeView(c: Context) : FrameLayout(c) {
             rightMargin = D.dp(c, D.MARGIN_X); topMargin = D.dp(c, D.MARGIN_TOP + 4)
         })
 
-        addView(grid, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-            leftMargin = D.dp(c, D.MARGIN_X - 8); bottomMargin = D.dp(c, D.MARGIN_BOTTOM - 16)
+        addView(grid, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = D.dp(c, D.MARGIN_BOTTOM - 16)
         })
     }
 
     fun setTiles(tiles: List<TileView>) {
         grid.removeAllViews()
+        // Equal space on both sides of every tile, so the grid sits exactly centred
         for (t in tiles) grid.addView(t, GridLayout.LayoutParams().apply {
             width = ViewGroup.LayoutParams.WRAP_CONTENT; height = ViewGroup.LayoutParams.WRAP_CONTENT
-            setMargins(D.dp(context, 4), D.dp(context, 22), D.dp(context, 4 + GAP - 8), D.dp(context, 0))
+            setMargins(D.dp(context, (GAP - 8) / 2), D.dp(context, 22), D.dp(context, (GAP - 8) / 2), D.dp(context, 0))
         })
     }
 

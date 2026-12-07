@@ -9,7 +9,7 @@ import android.text.format.DateFormat
 import android.view.KeyEvent
 import java.util.Date
 
-/** The home screen: NYC photo, time, and your seven most recent apps plus All Apps. */
+/** The home screen: skyline, time, your seven pinned apps (AppCatalog.homePins) plus All Apps. */
 class MainActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
     private lateinit var home: HomeView
@@ -26,11 +26,14 @@ class MainActivity : Activity() {
     }
 
     private fun refreshTiles() {
-        val recent = AppCatalog.recent(this, 7)
-        val key = recent.joinToString { it.pkg }
+        val apps = AppCatalog.homeApps(this)
+        val key = apps.joinToString { it.second?.pkg ?: "-" }
         if (key == lastTilesKey && home.grid.childCount > 0) return
         lastTilesKey = key
-        val tiles = recent.map { app -> TileView(this, app.label, app.banner, app.icon, HomeView.TILE_DP, { AppCatalog.launch(this, app.pkg) }) } +
+        val tiles = apps.map { (pin, app) ->
+            if (app != null) TileView(this, pin.label, app.banner, app.icon, HomeView.TILE_DP, { AppCatalog.launch(this, app.pkg) })
+            else TileView(this, pin.label, null, null, HomeView.TILE_DP, { AppCatalog.openInStore(this, pin.label) })
+        } +
             TileView(this, "All Apps", null, DotsDrawable(), HomeView.TILE_DP, { startActivity(Intent(this, AllAppsActivity::class.java)) })
         home.setTiles(tiles)
         tiles.first().requestFocus()

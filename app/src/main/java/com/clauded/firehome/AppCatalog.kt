@@ -26,6 +26,40 @@ object AppCatalog {
         FavApp("hulu", "Hulu", 0xFF1CE783.toInt(), listOf("com.hulu.plus", "com.hulu.livingroomplus")),
     )
 
+    /** A home-screen app, in order. Several package names because Fire TV versions differ. */
+    data class Pin(val label: String, val packages: List<String>)
+
+    /** The seven apps on the home screen (All Apps is always the eighth, bottom-right). */
+    val homePins = listOf(
+        Pin("Instagram", listOf("com.instagram.airwave", "com.instagram.android")),
+        Pin("Spotify", listOf("com.spotify.tv.android", "com.spotify.music")),
+        Pin("Netflix", listOf("com.netflix.ninja", "com.netflix.mediaclient")),
+        Pin("Prime Video", listOf("com.amazon.firebat", "com.amazon.avod", "com.amazon.amazonvideo.livingroom")),
+        Pin("Hulu", listOf("com.hulu.plus", "com.hulu.livingroomplus")),
+        Pin("Disney+", listOf("com.disney.disneyplus")),
+        Pin("HBO Max", listOf("com.wbd.stream", "com.hbo.hbonow", "com.hbo.max.android.tv")),
+    )
+
+    /** Each pinned app with its installed copy, or null when it isn't installed yet. */
+    fun homeApps(ctx: Context): List<Pair<Pin, ResolvedApp?>> {
+        val pm = ctx.packageManager
+        return homePins.map { pin ->
+            val pkg = pin.packages.firstOrNull { isInstalled(pm, it) }
+            pin to pkg?.let { ResolvedApp(it, pin.label, 0, it, banner(pm, it), icon(pm, it)) }
+        }
+    }
+
+    /** Opens the Amazon Appstore at an app, so a missing pinned app is one click away. */
+    fun openInStore(ctx: Context, name: String) {
+        val q = android.net.Uri.encode(name)
+        for (u in listOf("amzn://apps/android?s=$q", "market://search?q=$q")) {
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: Exception) {}
+        }
+    }
+
     /** Never shown as "recent": the system home screens and settings themselves. */
     private val notApps = setOf(
         "com.amazon.tv.launcher", "com.amazon.tv.settings.v2", "com.amazon.tv.settings",

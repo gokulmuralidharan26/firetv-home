@@ -247,7 +247,11 @@ class PillButton(c: Context, label: String, onClick: () -> Unit) : FrameLayout(c
  * behind it can take focus.
  */
 class ActionSheet(c: Context) : FrameLayout(c) {
-    private val column = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+    private val column = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        background = GradientDrawable().apply { setColor(0xF51C1C1E.toInt()); cornerRadius = D.dp(c, 24f); setStroke(D.dp(c, 1), 0x1FFFFFFF) }
+        setPadding(D.dp(c, 28), D.dp(c, 26), D.dp(c, 28), D.dp(c, 18))
+    }
     private var behind: ViewGroup? = null
     private var returnFocus: View? = null
     val isShowing get() = visibility == VISIBLE

@@ -52,7 +52,13 @@ object Prefs {
     }
 
     /** Briefly lets Amazon's own home through (used by the "Amazon Home" tile to reach its extras). */
+    /** Home screen apps in order: a package name, or "pin:<Label>" for a default pin. Null = defaults. */
+    fun homeOrder(c: Context): List<String>? =
+        sp(c).getString("homeOrder", null)?.split("\n")?.filter { it.isNotEmpty() }
+    fun setHomeOrder(c: Context, keys: List<String>) = sp(c).edit().putString("homeOrder", keys.joinToString("\n")).apply()
+
     fun allowAmazonHomeUntil(c: Context) = sp(c).getLong("allowAmazon", 0L)
     fun allowAmazonHomeFor(c: Context, ms: Long) =
         sp(c).edit().putLong("allowAmazon", SystemClock.elapsedRealtime() + ms).apply()
+    fun stopAllowingAmazonHome(c: Context) = sp(c).edit().putLong("allowAmazon", 0L).apply()
 }

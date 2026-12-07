@@ -40,14 +40,48 @@ object AppCatalog {
         Pin("HBO Max", listOf("com.wbd.stream", "com.hbo.hbonow", "com.hbo.max.android.tv")),
     )
 
-    /** Each pinned app with its installed copy, or null when it isn't installed yet. */
-    fun homeApps(ctx: Context): List<Pair<Pin, ResolvedApp?>> {
+    /** One home screen slot: [app] is null when it's a default pin that isn't installed yet. */
+    data class HomeItem(val key: String, val label: String, val app: ResolvedApp?)
+
+    /** Home holds at most this many apps (plus All Apps): three rows of four. */
+    const val MAX_HOME = 11
+
+    fun homeKeys(ctx: Context): MutableList<String> =
+        (Prefs.homeOrder(ctx) ?: homePins.map { "pin:" + it.label }).toMutableList()
+
+    private fun pinFor(key: String) = homePins.firstOrNull { "pin:" + it.label == key }
+
+    /** Your home screen apps, in your order. */
+    fun homeApps(ctx: Context): List<HomeItem> {
         val pm = ctx.packageManager
-        return homePins.map { pin ->
-            val pkg = pin.packages.firstOrNull { isInstalled(pm, it) }
-            pin to pkg?.let { ResolvedApp(it, pin.label, 0, it, banner(pm, it), icon(pm, it)) }
+        return homeKeys(ctx).mapNotNull { key ->
+            val pin = pinFor(key)
+            val pkg = if (pin != null) pin.packages.firstOrNull { isInstalled(pm, it) }
+                      else key.takeIf { isInstalled(pm, it) } ?: return@mapNotNull null
+            val label = pin?.label ?: labelOf(pm, key)
+            HomeItem(key, label, pkg?.let { ResolvedApp(it, label, 0, it, banner(pm, it), icon(pm, it)) })
         }
     }
+
+    private fun labelOf(pm: PackageManager, pkg: String) =
+        try { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+
+    /** The home slot an installed app sits in, if it's on home (directly or as a default pin). */
+    fun homeKeyOf(ctx: Context, pkg: String): String? =
+        homeKeys(ctx).firstOrNull { it == pkg || pinFor(it)?.packages?.contains(pkg) == true }
+
+    /** Adds an app to the end of home. False when home is already full. */
+    fun addToHome(ctx: Context, pkg: String): Boolean {
+        if (homeKeyOf(ctx, pkg) != null) return true
+        val keys = homeKeys(ctx)
+        if (keys.size >= MAX_HOME) return false
+        keys += pkg; Prefs.setHomeOrder(ctx, keys); return true
+    }
+
+    fun removeFromHome(ctx: Context, key: String) =
+        Prefs.setHomeOrder(ctx, homeKeys(ctx).filter { it != key })
+
+    fun setHomeOrder(ctx: Context, keys: List<String>) = Prefs.setHomeOrder(ctx, keys)
 
     /** Opens the Amazon Appstore at an app, so a missing pinned app is one click away. */
     const val STORE = "com.amazon.venezia"

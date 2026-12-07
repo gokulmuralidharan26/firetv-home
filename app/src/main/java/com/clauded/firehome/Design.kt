@@ -206,6 +206,15 @@ class TileView(c: Context, val label: String, banner: Drawable?, icon: Drawable?
         }
     }
 
+    /** Picked up for moving: a touch bigger, with a white outline. */
+    fun setLifted(on: Boolean) {
+        card.foreground = if (on) GradientDrawable().apply {
+            setColor(0); cornerRadius = D.dp(context, 12f); setStroke(D.dp(context, 3), Color.WHITE)
+        } else null
+        val sc = if (on) 1.16f else if (isFocused) 1.1f else 1f
+        card.animate().scaleX(sc).scaleY(sc).setInterpolator(D.EASE).setDuration(D.FAST).start()
+    }
+
     /** For design previews: show the focused look without animating. */
     fun showFocusedStatic() {
         card.scaleX = 1.1f; card.scaleY = 1.1f; card.translationZ = D.dp(context, 18f)
@@ -230,6 +239,51 @@ class PillButton(c: Context, label: String, onClick: () -> Unit) : FrameLayout(c
         background = if (f) focusBg else idleBg
         t.setTextColor(if (f) 0xFF111111.toInt() else D.TEXT_1)
         animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setInterpolator(D.EASE).setDuration(D.FAST).start()
+    }
+}
+
+/**
+ * A small menu over a dimmed screen (hold OK on an app). Back closes it. While it's open nothing
+ * behind it can take focus.
+ */
+class ActionSheet(c: Context) : FrameLayout(c) {
+    private val column = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+    private var behind: ViewGroup? = null
+    private var returnFocus: View? = null
+    val isShowing get() = visibility == VISIBLE
+
+    init {
+        setBackgroundColor(0xB3000000.toInt()); visibility = GONE; isClickable = true
+        addView(column, LayoutParams(-2, -2, Gravity.CENTER))
+    }
+
+    fun show(behind: ViewGroup, title: String, options: List<Pair<String, () -> Unit>>) {
+        this.behind = behind; returnFocus = behind.findFocus()
+        behind.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        column.removeAllViews()
+        column.addView(D.text(context, title, 20f, D.TEXT_1, "SemiBold"),
+            LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = D.dp(context, 22) })
+        val pills = options.map { (label, action) -> PillButton(context, label) { hide(); action() } }
+        for (p in pills) column.addView(p, LinearLayout.LayoutParams(D.dp(context, 240), -2).apply { bottomMargin = D.dp(context, 10) })
+        for (p in pills) (p.getChildAt(0) as TextView).apply { gravity = Gravity.CENTER; layoutParams = LayoutParams(-1, -2) }
+        alpha = 0f; visibility = VISIBLE
+        animate().alpha(1f).setInterpolator(D.EASE).setDuration(D.FAST).start()
+        pills.firstOrNull()?.requestFocus()
+    }
+
+    fun hide(restoreFocus: Boolean = true) {
+        if (!isShowing) return
+        visibility = GONE
+        behind?.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (restoreFocus) returnFocus?.requestFocus()
+    }
+
+    override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
+        if (isShowing && e.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+            if (e.action == android.view.KeyEvent.ACTION_UP) hide()
+            return true
+        }
+        return super.dispatchKeyEvent(e)
     }
 }
 
@@ -273,6 +327,10 @@ class HomeView(c: Context) : FrameLayout(c) {
     }
     private val credit = D.text(c, "", 10f, D.TEXT_3, "Regular").apply { gravity = Gravity.END; maxLines = 2 }
     val grid = GridLayout(c).apply { columnCount = COLS; clipChildren = false; clipToPadding = false }
+    private val hint = D.text(c, "", 13f, D.TEXT_1, "Medium").apply {
+        background = D.glass(c, 100f); setPadding(D.dp(c, 20), D.dp(c, 10), D.dp(c, 20), D.dp(c, 10))
+        setShadowLayer(0f, 0f, 0f, 0); visibility = GONE
+    }
 
     init {
         clipChildren = false
@@ -301,6 +359,15 @@ class HomeView(c: Context) : FrameLayout(c) {
         addView(grid, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = D.dp(c, D.MARGIN_BOTTOM - 16)
         })
+        addView(hint, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = D.dp(c, D.MARGIN_TOP + 4) })
+    }
+
+    /** A short instruction centred at the top (moving an app, the exit countdown). Null hides it. */
+    fun setHint(text: String?) {
+        if (text == null) { hint.animate().alpha(0f).setDuration(D.FAST).withEndAction { hint.visibility = GONE }.start(); return }
+        hint.text = text
+        if (hint.visibility != VISIBLE) { hint.alpha = 0f; hint.visibility = VISIBLE }
+        hint.animate().alpha(1f).setDuration(D.FAST).start()
     }
 
     fun setTiles(tiles: List<TileView>) {

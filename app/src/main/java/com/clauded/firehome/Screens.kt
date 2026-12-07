@@ -42,10 +42,12 @@ object RemoteInfo {
 class AllAppsActivity : Activity() {
     private lateinit var view: AllAppsView
     private lateinit var remotePanel: FrameLayout
+    private lateinit var sheet: ActionSheet
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         view = AllAppsView(this)
+        sheet = ActionSheet(this)
         Backdrop.bitmap?.let { view.backdrop.show(it, animate = false) }
         view.addPill(PillButton(this, "Phone Remote") { showRemote() })
         view.addPill(PillButton(this, "Screensaver") { startActivity(Intent(this, ScreensaverActivity::class.java)) })
@@ -59,6 +61,7 @@ class AllAppsActivity : Activity() {
         remotePanel = buildRemotePanel()
         setContentView(FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(-1, -1)); addView(remotePanel, FrameLayout.LayoutParams(-1, -1))
+            addView(sheet, FrameLayout.LayoutParams(-1, -1))
         })
         fill()
     }
@@ -67,15 +70,33 @@ class AllAppsActivity : Activity() {
         val tiles = AppCatalog.allApps(this).map { app ->
             TileView(this, app.label, app.banner, app.icon, AllAppsView.TILE_DP,
                 onClick = { AppCatalog.launch(this, app.pkg) },
-                onLongPress = {
-                    Prefs.setHidden(this, app.pkg, true)
-                    Toast.makeText(this, "${app.label} hidden. Show it again from Setup.", Toast.LENGTH_SHORT).show()
-                    fill()
-                })
+                onLongPress = { showMenu(app) })
         }
         view.setTiles(tiles)
         tiles.firstOrNull()?.requestFocus()
     }
+
+    /** Hold OK on an app: put it on home (or take it off), or hide it. */
+    private fun showMenu(app: ResolvedApp) {
+        val homeKey = AppCatalog.homeKeyOf(this, app.pkg)
+        val homeOption = if (homeKey == null) "Add to Home" to {
+            if (AppCatalog.addToHome(this, app.pkg)) toast("${app.label} added to Home")
+            else toast("Home is full (${AppCatalog.MAX_HOME} apps). Remove one first.")
+        } else "Remove from Home" to {
+            AppCatalog.removeFromHome(this, homeKey); toast("${app.label} removed from Home")
+        }
+        sheet.show(view, app.label, listOf(
+            homeOption,
+            "Hide from All Apps" to {
+                Prefs.setHidden(this, app.pkg, true)
+                toast("${app.label} hidden. Show it again from Setup.")
+                fill()
+            },
+            "Cancel" to {},
+        ))
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     private fun buildRemotePanel(): FrameLayout {
         val url = RemoteInfo.url()

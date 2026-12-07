@@ -253,7 +253,8 @@ class ActionSheet(c: Context) : FrameLayout(c) {
     val isShowing get() = visibility == VISIBLE
 
     init {
-        setBackgroundColor(0xB3000000.toInt()); visibility = GONE; isClickable = true
+        setBackgroundColor(0xC7000000.toInt()); visibility = GONE; isClickable = true
+        translationZ = D.dp(c, 200f)       // above the raised, focused tiles
         addView(column, LayoutParams(-2, -2, Gravity.CENTER))
     }
 

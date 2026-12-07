@@ -35,6 +35,31 @@ object Tuneup {
         "com.amazon.tv.forcedotaupdater.v2" to "Forced 'update now' nag screen",
     )
 
+    /**
+     * Amazon extras found by their on-screen name, because their package names vary between
+     * Fire TV models. Amazon Silk (browser) and the Appstore are deliberately kept.
+     */
+    private val bloatNames = listOf(
+        Regex("^Amazon Luna", RegexOption.IGNORE_CASE), Regex("^Amazon Music", RegexOption.IGNORE_CASE),
+        Regex("MX Player", RegexOption.IGNORE_CASE), Regex("^Ambient Experience", RegexOption.IGNORE_CASE),
+        Regex("^Amazon Photos", RegexOption.IGNORE_CASE), Regex("^Freevee", RegexOption.IGNORE_CASE),
+        Regex("^Amazon Shopping", RegexOption.IGNORE_CASE), Regex("^Alexa Shopping", RegexOption.IGNORE_CASE),
+        Regex("^Amazon Kids", RegexOption.IGNORE_CASE), Regex("^Prime Gaming", RegexOption.IGNORE_CASE),
+    )
+
+    /** FireHome's own install-test apps from setup, if they were installed. */
+    val testApps = listOf("com.clauded.hello") + "abcde".map { "com.clauded.test$it" }
+
+    /** Every package the tune-up would disable on this TV: the known list plus name matches. */
+    fun bloatPackages(ctx: Context): List<String> {
+        val pm = ctx.packageManager
+        val installed = bloat.keys.filter { try { pm.getApplicationInfo(it, 0).enabled } catch (e: Exception) { false } }
+        val byName = AppCatalog.allApps(ctx, includeHidden = true)
+            .filter { app -> app.pkg !in neverTouch && app.pkg != "com.amazon.cloud9" && bloatNames.any { it.containsMatchIn(app.label) } }
+            .map { it.pkg }
+        return (installed + byName).distinct()
+    }
+
     /** Things we deliberately DO NOT touch, because they break the TV. Documented so nobody adds them. */
     val neverTouch = listOf(
         "com.amazon.tv.launcher",        // Amazon home: needed for Settings & Live TV inputs
@@ -80,12 +105,19 @@ object Tuneup {
         for (k in listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale"))
             SelfAdb.shell("settings put global $k 0.5")
 
+        log("Letting FireHome see your recently used apps…")
+        SelfAdb.shell("appops set $pkg GET_USAGE_STATS allow")
+
         log("Removing bloatware…")
         var n = 0
-        for ((p, why) in bloat) {
+        val targets = bloatPackages(ctx)
+        val done = HashSet(ctx.getSharedPreferences("home", Context.MODE_PRIVATE).getStringSet("disabledByUs", emptySet()) ?: emptySet())
+        for (p in targets) {
             val out = SelfAdb.shell("pm disable-user --user 0 $p 2>&1")
-            if (out.contains("disabled", ignoreCase = true)) { n++; log("  – $why") }
+            if (out.contains("disabled", ignoreCase = true)) { n++; done += p; log("  – ${bloat[p] ?: p}") }
         }
+        ctx.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putStringSet("disabledByUs", done).apply()
+        for (t in testApps) SelfAdb.shell("pm uninstall $t 2>&1")
         log("✓ Disabled $n apps")
 
         log("Freeing memory…")
@@ -93,9 +125,10 @@ object Tuneup {
         log("All done! Press Home to try it out.")
     }
 
-    fun restoreAll(log: (String) -> Unit) {
+    fun restoreAll(ctx: Context, log: (String) -> Unit) {
         if (!SelfAdb.isWorking()) { log("✗ Can't reach ADB."); return }
-        for (p in bloat.keys) SelfAdb.shell("pm enable $p 2>&1")
+        val ours = ctx.getSharedPreferences("home", Context.MODE_PRIVATE).getStringSet("disabledByUs", emptySet()) ?: emptySet()
+        for (p in bloat.keys + ours) SelfAdb.shell("pm enable $p 2>&1")
         for (k in listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale"))
             SelfAdb.shell("settings put global $k 1.0")
         SelfAdb.shell("settings delete secure enabled_accessibility_services")

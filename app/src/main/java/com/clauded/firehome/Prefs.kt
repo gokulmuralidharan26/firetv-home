@@ -32,6 +32,25 @@ object Prefs {
     fun albumUrl(c: Context) = sp(c).getString("album", "") ?: ""
     fun setAlbumUrl(c: Context, v: String) = sp(c).edit().putString("album", v).apply()
 
+    /** Apps you've hidden from All Apps (hold OK on an app to hide it). */
+    fun hiddenApps(c: Context): Set<String> = sp(c).getStringSet("hidden", emptySet()) ?: emptySet()
+    fun setHidden(c: Context, pkg: String, hide: Boolean) {
+        val s = HashSet(hiddenApps(c)); if (hide) s += pkg else s -= pkg
+        sp(c).edit().putStringSet("hidden", s).apply()
+    }
+    fun unhideAll(c: Context) = sp(c).edit().remove("hidden").apply()
+
+    /** When each app was last opened from FireHome: a fallback for "recent apps". */
+    fun launchHistory(c: Context): Map<String, Long> =
+        (sp(c).getStringSet("launches", emptySet()) ?: emptySet()).mapNotNull {
+            val i = it.lastIndexOf('|'); if (i < 0) null else it.substring(0, i) to (it.substring(i + 1).toLongOrNull() ?: 0L)
+        }.toMap()
+    fun recordLaunch(c: Context, pkg: String) {
+        val m = HashMap(launchHistory(c)); m[pkg] = System.currentTimeMillis()
+        val keep = m.entries.sortedByDescending { it.value }.take(30).map { "${it.key}|${it.value}" }.toSet()
+        sp(c).edit().putStringSet("launches", keep).apply()
+    }
+
     /** Briefly lets Amazon's own home through (used by the "Amazon Home" tile to reach its extras). */
     fun allowAmazonHomeUntil(c: Context) = sp(c).getLong("allowAmazon", 0L)
     fun allowAmazonHomeFor(c: Context, ms: Long) =

@@ -72,6 +72,8 @@ class RemoteServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                     json(arr.toString())
                 }
                 "/api/status" -> status()
+                // Plain list for tools/tuneup.sh, which disables these from a computer over adb
+                "/api/bloat.txt" -> newFixedLengthResponse(Response.Status.OK, "text/plain", Tuneup.bloatPackages(ctx).joinToString("\n"))
                 else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "not found")
             }
         } catch (e: Exception) {

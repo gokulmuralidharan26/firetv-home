@@ -1,5 +1,20 @@
 # FireHome: an ad-free home screen + phone remote for a Toshiba Fire TV
 
+![Home screen preview](docs/home-preview.png)
+
+## Install or update (Mac or PC on the same Wi-Fi)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/gokulmuralidharan26/firetv-home/main/tools/tuneup.sh | bash -s <tv-ip>
+```
+
+This installs the newest FireHome, makes the Home button open it, sets the screensaver, lets it show your
+recently used apps, and disables Amazon's ad, promo and data-collection apps. You need `adb`
+(`brew install android-platform-tools`) and **ADB Debugging** turned on in Developer Options.
+
+Design previews are rendered from the real screen code with `./gradlew recordPaparazziRelease`
+(see `app/src/test/snapshots/images/`).
+
 ## What you get
 
 **On the TV (`app/`)**

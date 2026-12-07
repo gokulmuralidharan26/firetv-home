@@ -1,0 +1,308 @@
+package com.clauded.firehome
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.PathInterpolator
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/**
+ * FireHome's design system. One place for spacing, type, colour and motion, so every screen
+ * stays consistent. Sizes are in dp/sp for a 1920×1080 TV (960×540 dp).
+ */
+object D {
+    // Layout: a generous "safe area" like TV platforms use, on an 8 dp grid
+    const val MARGIN_X = 64
+    const val MARGIN_TOP = 48
+    const val MARGIN_BOTTOM = 56
+
+    // Colour: white text on photography, three levels of emphasis
+    const val TEXT_1 = 0xFFFFFFFF.toInt()
+    const val TEXT_2 = 0xB8FFFFFF.toInt()
+    const val TEXT_3 = 0x80FFFFFF.toInt()
+    const val GLASS = 0x24FFFFFF
+    const val GLASS_STROKE = 0x1FFFFFFF
+
+    // Motion: one easing curve and two durations everywhere
+    val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
+    const val FAST = 160L
+    const val SLOW = 320L
+
+    fun dp(c: Context, v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics)
+    fun dp(c: Context, v: Int) = dp(c, v.toFloat()).toInt()
+
+    fun text(c: Context, s: String, sp: Float, color: Int, weight: String = "Regular",
+             tracking: Float = 0f, caps: Boolean = false) = TextView(c).apply {
+        text = s; textSize = sp; setTextColor(color); typeface = Fonts.get(c, weight)
+        letterSpacing = tracking; isAllCaps = caps; includeFontPadding = false
+        setShadowLayer(dp(c, 12f), 0f, dp(c, 1f), 0x40000000)
+    }
+
+    fun glass(c: Context, radiusDp: Float) = GradientDrawable().apply {
+        setColor(GLASS); cornerRadius = dp(c, radiusDp); setStroke(dp(c, 1), GLASS_STROKE)
+    }
+}
+
+/** Whatever photo is on screen, shared so the All Apps screen can show the same one, blurred. */
+object Backdrop {
+    @Volatile var bitmap: Bitmap? = null
+    @Volatile var credit: String = ""
+}
+
+/** Nine dots: the "All Apps" symbol. Drawn in code so it stays crisp at any size. */
+class DotsDrawable(private val color: Int = 0xE6FFFFFF.toInt()) : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@DotsDrawable.color }
+    override fun draw(canvas: Canvas) {
+        val b = bounds; val inset = b.width() * 0.18f; val step = (b.width() - 2 * inset) / 2f; val r = b.width() * 0.07f
+        for (i in 0..2) for (j in 0..2) canvas.drawCircle(b.left + inset + step * i, b.top + inset + step * j, r, p)
+    }
+    override fun setAlpha(alpha: Int) { p.alpha = alpha }
+    override fun setColorFilter(cf: ColorFilter?) { p.colorFilter = cf }
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth() = 64
+    override fun getIntrinsicHeight() = 64
+}
+
+/**
+ * An app tile: a 16:9 card with the app's TV artwork (or its icon on frosted glass), and its
+ * name underneath, always visible. The whole tile takes focus, so scrolling always reveals the
+ * name too. Focused: the card grows, lifts, tilts in from the direction you moved and catches
+ * a soft highlight; the name brightens.
+ */
+class TileView(c: Context, val label: String, banner: Drawable?, icon: Drawable?, widthDp: Int,
+               private val onClick: () -> Unit, private val onLongPress: (() -> Unit)? = null) : LinearLayout(c) {
+    private val w = D.dp(c, widthDp)
+    private val h = w * 9 / 16
+    private val card = FrameLayout(c)
+    private val shine = View(c)
+    private val name: TextView
+
+    init {
+        orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        clipChildren = false; clipToPadding = false
+        isFocusable = true; isClickable = true; contentDescription = label
+        val radius = D.dp(c, 12f)
+
+        card.apply {
+            clipToOutline = true; elevation = D.dp(c, 2f)
+            cameraDistance = 14000f * c.resources.displayMetrics.density
+        }
+        if (banner != null) {
+            card.background = GradientDrawable().apply { setColor(0xFF1C1C1E.toInt()); cornerRadius = radius }
+            card.addView(ImageView(c).apply { setImageDrawable(banner); scaleType = ImageView.ScaleType.CENTER_CROP },
+                FrameLayout.LayoutParams(-1, -1))
+        } else {
+            card.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xF2323236.toInt(), 0xF21E1E21.toInt())).apply { cornerRadius = radius; setStroke(D.dp(c, 1), 0x26FFFFFF) }
+            val s = (h * 0.40f).toInt()
+            card.addView(ImageView(c).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_CENTER },
+                FrameLayout.LayoutParams(s, s, Gravity.CENTER))
+        }
+        shine.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x00FFFFFF, 0x40FFFFFF, 0x00FFFFFF))
+        shine.rotation = 18f; shine.alpha = 0f
+        card.addView(shine, FrameLayout.LayoutParams(w / 3, h * 2, Gravity.CENTER_VERTICAL))
+        addView(card, LayoutParams(w, h))
+
+        name = D.text(c, label, 12f, D.TEXT_2, "Medium").apply {
+            gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }
+        addView(name, LayoutParams(w + D.dp(c, 8), -2).apply { topMargin = D.dp(c, 10) })
+
+        setOnFocusChangeListener { _, f -> animateFocus(f) }
+        setOnClickListener {
+            card.animate().scaleX(1.04f).scaleY(1.04f).setDuration(90).withEndAction {
+                card.animate().scaleX(1.1f).scaleY(1.1f).setDuration(D.FAST).start(); onClick()
+            }.start()
+        }
+        if (onLongPress != null) setOnLongClickListener { onLongPress.invoke(); true }
+    }
+
+    private fun animateFocus(f: Boolean) {
+        if (f) {
+            card.rotationY = -LastMove.dx * 6f; card.rotationX = LastMove.dy * 5f
+            card.animate().scaleX(1.1f).scaleY(1.1f).rotationX(0f).rotationY(0f)
+                .translationZ(D.dp(context, 18f)).setInterpolator(D.EASE).setDuration(D.SLOW).start()
+            shine.translationX = -w.toFloat(); shine.alpha = 1f
+            shine.animate().translationX(w.toFloat()).setStartDelay(80).setDuration(700).setInterpolator(D.EASE)
+                .withEndAction { shine.alpha = 0f }.start()
+            name.setTextColor(D.TEXT_1)
+            name.animate().translationY(D.dp(context, 6f)).setInterpolator(D.EASE).setDuration(D.SLOW).start()
+        } else {
+            card.animate().scaleX(1f).scaleY(1f).rotationX(0f).rotationY(0f).translationZ(0f)
+                .setInterpolator(D.EASE).setDuration(D.FAST).start()
+            name.setTextColor(D.TEXT_2)
+            name.animate().translationY(0f).setInterpolator(D.EASE).setDuration(D.FAST).start()
+        }
+    }
+
+    /** For design previews: show the focused look without animating. */
+    fun showFocusedStatic() {
+        card.scaleX = 1.1f; card.scaleY = 1.1f; card.translationZ = D.dp(context, 18f)
+        name.setTextColor(D.TEXT_1); name.translationY = D.dp(context, 6f)
+    }
+}
+
+/** A text button in a frosted capsule. Focused, it turns solid white with dark text. */
+class PillButton(c: Context, label: String, onClick: () -> Unit) : FrameLayout(c) {
+    private val t = D.text(c, label, 13f, D.TEXT_1, "Medium").apply { setShadowLayer(0f, 0f, 0f, 0) }
+    private val idleBg = D.glass(c, 100f)
+    private val focusBg = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = D.dp(c, 100f) }
+    init {
+        isFocusable = true; isClickable = true; contentDescription = label
+        background = idleBg
+        setPadding(D.dp(c, 20), D.dp(c, 9), D.dp(c, 20), D.dp(c, 9))
+        addView(t)
+        setOnFocusChangeListener { _, f -> setFocusedLook(f) }
+        setOnClickListener { onClick() }
+    }
+    fun setFocusedLook(f: Boolean) {
+        background = if (f) focusBg else idleBg
+        t.setTextColor(if (f) 0xFF111111.toInt() else D.TEXT_1)
+        animate().scaleX(if (f) 1.06f else 1f).scaleY(if (f) 1.06f else 1f).setInterpolator(D.EASE).setDuration(D.FAST).start()
+    }
+}
+
+/** Two stacked photo layers that crossfade, with a gentle settle-in zoom. */
+class PhotoBackdrop(c: Context) : FrameLayout(c) {
+    private val a = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+    private val b = ImageView(c).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+    private var front: ImageView? = null
+    init { setBackgroundColor(0xFF0B0D12.toInt()); addView(a, LayoutParams(-1, -1)); addView(b, LayoutParams(-1, -1)) }
+
+    fun show(bmp: Bitmap, animate: Boolean = true) {
+        val next = if (front === a) b else a
+        next.setImageBitmap(bmp)
+        if (animate) {
+            next.scaleX = 1.03f; next.scaleY = 1.03f
+            next.animate().alpha(1f).scaleX(1f).scaleY(1f).setInterpolator(D.EASE).setDuration(1400).start()
+            front?.animate()?.alpha(0f)?.setDuration(1400)?.start()
+        } else { next.alpha = 1f; front?.alpha = 0f }
+        front = next
+    }
+
+    fun setBlur(radiusDp: Float) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val fx = if (radiusDp > 0) RenderEffect.createBlurEffect(D.dp(context, radiusDp), D.dp(context, radiusDp), Shader.TileMode.CLAMP) else null
+        a.setRenderEffect(fx); b.setRenderEffect(fx)
+    }
+}
+
+/**
+ * The home screen. Photo full-bleed; the time and a single line of details small in the top
+ * left; eight tiles (your seven most recent apps, then All Apps) in two rows at the bottom.
+ */
+class HomeView(c: Context) : FrameLayout(c) {
+    val backdrop = PhotoBackdrop(c)
+    private val time = D.text(c, "", 36f, D.TEXT_1, "SemiBold", tracking = -0.02f)
+    private val meta = D.text(c, "", 11f, D.TEXT_2, "Medium", tracking = 0.14f, caps = true)
+    private val playing = D.text(c, "", 12f, D.TEXT_1, "Medium").apply {
+        background = D.glass(c, 100f); setPadding(D.dp(c, 16), D.dp(c, 8), D.dp(c, 16), D.dp(c, 8))
+        maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = D.dp(c, 320); visibility = GONE
+        setShadowLayer(0f, 0f, 0f, 0)
+    }
+    private val credit = D.text(c, "", 10f, D.TEXT_3, "Regular").apply { gravity = Gravity.END; maxLines = 2 }
+    val grid = GridLayout(c).apply { columnCount = COLS; clipChildren = false; clipToPadding = false }
+
+    init {
+        clipChildren = false
+        addView(backdrop, LayoutParams(-1, -1))
+        // Scrims: just enough darkness for legibility, top-left and bottom, the photo stays the hero
+        addView(View(c).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0x8C000000.toInt(), 0x00000000, 0x00000000))
+        }, LayoutParams(-1, -1))
+        addView(View(c).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xE6000000.toInt(), 0xB3000000.toInt(), 0x59000000, 0x00000000))
+        }, LayoutParams(-1, D.dp(c, 360), Gravity.BOTTOM))
+
+        addView(LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(time)
+            addView(meta, LinearLayout.LayoutParams(-2, -2).apply { topMargin = D.dp(c, 8) })
+            addView(playing, LinearLayout.LayoutParams(-2, -2).apply { topMargin = D.dp(c, 18) })
+        }, LayoutParams(-2, -2).apply { leftMargin = D.dp(c, D.MARGIN_X); topMargin = D.dp(c, D.MARGIN_TOP) })
+
+        // Photo credit, quietly top-right
+        addView(credit, LayoutParams(D.dp(c, 220), -2, Gravity.END).apply {
+            rightMargin = D.dp(c, D.MARGIN_X); topMargin = D.dp(c, D.MARGIN_TOP + 4)
+        })
+
+        addView(grid, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = D.dp(c, D.MARGIN_X - 8); bottomMargin = D.dp(c, D.MARGIN_BOTTOM - 16)
+        })
+    }
+
+    fun setTiles(tiles: List<TileView>) {
+        grid.removeAllViews()
+        for (t in tiles) grid.addView(t, GridLayout.LayoutParams().apply {
+            width = ViewGroup.LayoutParams.WRAP_CONTENT; height = ViewGroup.LayoutParams.WRAP_CONTENT
+            setMargins(D.dp(context, 4), D.dp(context, 22), D.dp(context, 4 + GAP - 8), D.dp(context, 0))
+        })
+    }
+
+    fun setClock(timeText: String, metaText: String) { time.text = timeText; meta.text = metaText }
+    fun setPlaying(text: String?) { playing.visibility = if (text == null) GONE else VISIBLE; playing.text = text ?: "" }
+    fun setCredit(text: String) { credit.text = text }
+
+    companion object { const val COLS = 4; const val TILE_DP = 148; const val GAP = 20 }
+}
+
+/** Every app, on the same photo blurred and dimmed. Utilities sit as capsules top-right. */
+class AllAppsView(c: Context) : FrameLayout(c) {
+    val backdrop = PhotoBackdrop(c).apply { setBlur(40f) }
+    val pills = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    val grid = GridLayout(c).apply { columnCount = COLS; clipChildren = false; clipToPadding = false }
+    val scroll = ScrollView(c)
+
+    init {
+        addView(backdrop, LayoutParams(-1, -1))
+        addView(View(c).apply { setBackgroundColor(0xB3000000.toInt()) }, LayoutParams(-1, -1))
+
+        val header = FrameLayout(c).apply {
+            addView(D.text(c, "All Apps", 22f, D.TEXT_1, "SemiBold", tracking = -0.01f), LayoutParams(-2, -2, Gravity.CENTER_VERTICAL))
+            addView(pills, LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
+        }
+        val content = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
+            setPadding(D.dp(c, D.MARGIN_X), D.dp(c, D.MARGIN_TOP), D.dp(c, D.MARGIN_X), D.dp(c, 64))
+            addView(header, LinearLayout.LayoutParams(-1, -2))
+            addView(grid, LinearLayout.LayoutParams(-2, -2).apply { topMargin = D.dp(c, 20); leftMargin = -D.dp(c, 8) })
+        }
+        scroll.apply {
+            isVerticalScrollBarEnabled = false; clipChildren = false; clipToPadding = false
+            isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(D.dp(c, 48)); addView(content)
+        }
+        addView(scroll, LayoutParams(-1, -1))
+    }
+
+    fun addPill(p: PillButton) = pills.addView(p, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = D.dp(context, 12) })
+
+    fun setTiles(tiles: List<TileView>) {
+        grid.removeAllViews()
+        for (t in tiles) grid.addView(t, GridLayout.LayoutParams().apply {
+            width = ViewGroup.LayoutParams.WRAP_CONTENT; height = ViewGroup.LayoutParams.WRAP_CONTENT
+            setMargins(D.dp(context, 4), D.dp(context, 16), D.dp(context, 4 + GAP - 8), D.dp(context, 4))
+        })
+    }
+
+    companion object { const val COLS = 6; const val TILE_DP = 114; const val GAP = 16 }
+}

@@ -1,50 +1,91 @@
 package com.clauded.firehome
 
+import android.app.AppOpsManager
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.os.Process
 
-/** One tile on the home screen. Several package names are listed because Fire TV versions differ. */
+/** Apps we look for first. Several package names are listed because Fire TV versions differ. */
 data class FavApp(val id: String, val label: String, val color: Int, val packages: List<String>)
 
-data class ResolvedApp(val id: String, val label: String, val color: Int, val pkg: String, val banner: Drawable?)
+/** An installed app. [banner] is its wide TV artwork if it has one; [icon] is its square icon. */
+data class ResolvedApp(val id: String, val label: String, val color: Int, val pkg: String,
+                       val banner: Drawable?, val icon: Drawable? = null)
 
 object AppCatalog {
 
     val favorites = listOf(
         FavApp("netflix", "Netflix", 0xFFE50914.toInt(), listOf("com.netflix.ninja", "com.netflix.mediaclient")),
-        FavApp("prime", "Prime Video", 0xFF00A8E1.toInt(), listOf("com.amazon.firebat", "com.amazon.avod", "com.amazon.amazonvideo.livingroom")),
         FavApp("youtube", "YouTube", 0xFFFF0000.toInt(), listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv", "com.amazon.firetv.youtube.tv")),
-        FavApp("hulu", "Hulu", 0xFF1CE783.toInt(), listOf("com.hulu.plus", "com.hulu.livingroomplus")),
-        FavApp("max", "HBO Max", 0xFF5822F5.toInt(), listOf("com.hbo.hbonow", "com.wbd.stream", "com.hbo.max.android.tv")),
+        FavApp("prime", "Prime Video", 0xFF00A8E1.toInt(), listOf("com.amazon.firebat", "com.amazon.avod", "com.amazon.amazonvideo.livingroom")),
         FavApp("spotify", "Spotify", 0xFF1DB954.toInt(), listOf("com.spotify.tv.android", "com.spotify.music")),
+        FavApp("max", "HBO Max", 0xFF5822F5.toInt(), listOf("com.hbo.hbonow", "com.wbd.stream", "com.hbo.max.android.tv")),
+        FavApp("hulu", "Hulu", 0xFF1CE783.toInt(), listOf("com.hulu.plus", "com.hulu.livingroomplus")),
+    )
+
+    /** Never shown as "recent": the system home screens and settings themselves. */
+    private val notApps = setOf(
+        "com.amazon.tv.launcher", "com.amazon.tv.settings.v2", "com.amazon.tv.settings",
+        "com.android.settings", "com.android.tv.settings", "com.amazon.firehomestarter",
     )
 
     fun resolveFavorites(ctx: Context): List<ResolvedApp> {
         val pm = ctx.packageManager
         return favorites.mapNotNull { fav ->
             val pkg = fav.packages.firstOrNull { isInstalled(pm, it) } ?: return@mapNotNull null
-            ResolvedApp(fav.id, fav.label, fav.color, pkg, loadBanner(pm, pkg))
+            ResolvedApp(fav.id, fav.label, fav.color, pkg, banner(pm, pkg), icon(pm, pkg))
         }
     }
 
-    /** Every launchable app on the TV, for the "All apps" grid and the phone remote. */
-    fun allApps(ctx: Context): List<ResolvedApp> {
+    /** Every launchable app on the TV (minus ones you've hidden), sorted by name. */
+    fun allApps(ctx: Context, includeHidden: Boolean = false): List<ResolvedApp> {
         val pm = ctx.packageManager
+        val hidden = if (includeHidden) emptySet() else Prefs.hiddenApps(ctx)
         val seen = HashSet<String>()
         val out = ArrayList<ResolvedApp>()
         for (cat in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(cat)
             for (ri in pm.queryIntentActivities(intent, 0)) {
                 val pkg = ri.activityInfo.packageName
-                if (pkg == ctx.packageName || !seen.add(pkg)) continue
-                val label = ri.loadLabel(pm).toString()
-                out += ResolvedApp(pkg, label, 0xFF2A3350.toInt(), pkg, loadBanner(pm, pkg))
+                if (pkg == ctx.packageName || pkg in notApps || pkg in hidden || !seen.add(pkg)) continue
+                out += ResolvedApp(pkg, ri.loadLabel(pm).toString(), 0xFF2A3350.toInt(), pkg, banner(pm, pkg), icon(pm, pkg))
             }
         }
         return out.sortedBy { it.label.lowercase() }
     }
+
+    /**
+     * The [count] apps you used most recently. Uses Fire TV's own usage history when FireHome has
+     * been allowed to read it (Setup grants this), plus every launch made from FireHome itself;
+     * gaps are filled with your favourite streaming apps.
+     */
+    fun recent(ctx: Context, count: Int): List<ResolvedApp> {
+        val all = allApps(ctx).associateBy { it.pkg }
+        val lastUsed = HashMap<String, Long>()
+        if (hasUsageAccess(ctx)) {
+            val usm = ctx.getSystemService(UsageStatsManager::class.java)
+            val now = System.currentTimeMillis()
+            for (s in usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, now - 60L * 86_400_000, now)) {
+                if (s.lastTimeUsed > 0 && s.totalTimeInForeground > 5_000)
+                    lastUsed[s.packageName] = maxOf(lastUsed[s.packageName] ?: 0L, s.lastTimeUsed)
+            }
+        }
+        for ((pkg, t) in Prefs.launchHistory(ctx)) lastUsed[pkg] = maxOf(lastUsed[pkg] ?: 0L, t)
+
+        val ordered = LinkedHashSet<String>()
+        lastUsed.entries.sortedByDescending { it.value }.map { it.key }.filter { it in all }.forEach { ordered += it }
+        resolveFavorites(ctx).map { it.pkg }.filter { it in all }.forEach { ordered += it }
+        all.keys.forEach { ordered += it }
+        return ordered.take(count).mapNotNull { all[it] }
+    }
+
+    fun hasUsageAccess(ctx: Context): Boolean = try {
+        val ops = ctx.getSystemService(AppOpsManager::class.java)
+        ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName) == AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) { false }
 
     fun launchIntent(ctx: Context, pkg: String): Intent? {
         val pm = ctx.packageManager
@@ -54,13 +95,15 @@ object AppCatalog {
 
     fun launch(ctx: Context, pkg: String): Boolean {
         val i = launchIntent(ctx, pkg) ?: return false
-        return try { ctx.startActivity(i); true } catch (e: Exception) { false }
+        return try { ctx.startActivity(i); Prefs.recordLaunch(ctx, pkg); true } catch (e: Exception) { false }
     }
 
     private fun isInstalled(pm: PackageManager, pkg: String) =
         try { pm.getApplicationInfo(pkg, 0).enabled } catch (e: PackageManager.NameNotFoundException) { false }
 
-    private fun loadBanner(pm: PackageManager, pkg: String): Drawable? = try {
-        pm.getApplicationBanner(pkg) ?: pm.getApplicationIcon(pkg)
-    } catch (e: Exception) { null }
+    private fun banner(pm: PackageManager, pkg: String): Drawable? =
+        try { pm.getApplicationBanner(pkg) } catch (e: Exception) { null }
+
+    private fun icon(pm: PackageManager, pkg: String): Drawable? =
+        try { pm.getApplicationIcon(pkg) } catch (e: Exception) { null }
 }

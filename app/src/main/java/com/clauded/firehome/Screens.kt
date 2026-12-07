@@ -1,35 +1,113 @@
 package com.clauded.firehome
 
 import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
-import android.widget.GridLayout
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import java.net.Inet4Address
+import java.net.NetworkInterface
 
-/** Grid of every installed app. */
+/** The phone remote's address on your Wi-Fi, and a QR code for it. */
+object RemoteInfo {
+    fun url(): String {
+        val ip = try {
+            NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address }?.hostAddress
+        } catch (e: Exception) { null } ?: "no-network"
+        return "http://$ip:${RemoteService.PORT}"
+    }
+
+    fun qr(text: String, size: Int = 512): Bitmap {
+        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
+        val px = IntArray(size * size) { if (m[it % size, it / size]) Color.BLACK else Color.WHITE }
+        return Bitmap.createBitmap(px, size, size, Bitmap.Config.RGB_565)
+    }
+}
+
+/** Every app. Hold OK on an app to hide it (undo from Setup). */
 class AllAppsActivity : Activity() {
+    private lateinit var view: AllAppsView
+    private lateinit var remotePanel: FrameLayout
+
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
-        val u = ui(this)
-        val grid = GridLayout(this).apply { columnCount = 5; setPadding(u.dp(56), u.dp(24), u.dp(56), u.dp(56)); clipChildren = false }
-        for (app in AppCatalog.allApps(this)) {
-            val t = u.tile(app.label, app.color, app.banner, widthDp = 150) { AppCatalog.launch(this, app.pkg) }
-            grid.addView(t, GridLayout.LayoutParams().apply {
-                width = t.layoutParams.width; height = t.layoutParams.height; setMargins(u.dp(10), u.dp(10), u.dp(10), u.dp(10))
-            })
-        }
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(0xFF0E1220.toInt()); clipChildren = false
-            addView(LinearLayout(this@AllAppsActivity).apply {
-                orientation = LinearLayout.VERTICAL; clipChildren = false
-                addView(u.text("All apps", 30f, Color.WHITE, light = true).apply { setPadding(u.dp(56), u.dp(36), 0, 0) })
-                addView(grid)
-            })
+        view = AllAppsView(this)
+        Backdrop.bitmap?.let { view.backdrop.show(it, animate = false) }
+        view.addPill(PillButton(this, "Phone Remote") { showRemote() })
+        view.addPill(PillButton(this, "Screensaver") { startActivity(Intent(this, ScreensaverActivity::class.java)) })
+        view.addPill(PillButton(this, "Setup") { startActivity(Intent(this, SetupActivity::class.java)) })
+        view.addPill(PillButton(this, "Settings") {
+            Prefs.allowAmazonHomeFor(this, 60_000)
+            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })
-        grid.getChildAt(0)?.requestFocus()
+
+        remotePanel = buildRemotePanel()
+        setContentView(FrameLayout(this).apply {
+            addView(view, FrameLayout.LayoutParams(-1, -1)); addView(remotePanel, FrameLayout.LayoutParams(-1, -1))
+        })
+        fill()
+    }
+
+    private fun fill() {
+        val tiles = AppCatalog.allApps(this).map { app ->
+            TileView(this, app.label, app.banner, app.icon, AllAppsView.TILE_DP,
+                onClick = { AppCatalog.launch(this, app.pkg) },
+                onLongPress = {
+                    Prefs.setHidden(this, app.pkg, true)
+                    Toast.makeText(this, "${app.label} hidden. Show it again from Setup.", Toast.LENGTH_SHORT).show()
+                    fill()
+                })
+        }
+        view.setTiles(tiles)
+        tiles.firstOrNull()?.requestFocus()
+    }
+
+    private fun buildRemotePanel(): FrameLayout {
+        val url = RemoteInfo.url()
+        return FrameLayout(this).apply {
+            setBackgroundColor(0xD9000000.toInt()); visibility = View.GONE; isClickable = true
+            addView(LinearLayout(this@AllAppsActivity).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(D.text(context, "Phone Remote", 22f, D.TEXT_1, "SemiBold"))
+                addView(D.text(context, "Scan with your phone's camera", 13f, D.TEXT_2).apply { setPadding(0, D.dp(context, 8), 0, D.dp(context, 24)) })
+                addView(ImageView(context).apply {
+                    setImageBitmap(RemoteInfo.qr(url)); clipToOutline = true
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = D.dp(context, 16f) }
+                    setPadding(D.dp(context, 10), D.dp(context, 10), D.dp(context, 10), D.dp(context, 10))
+                }, LinearLayout.LayoutParams(D.dp(context, 200), D.dp(context, 200)))
+                addView(D.text(context, url.removePrefix("http://"), 13f, D.TEXT_2, "Medium", tracking = 0.04f)
+                    .apply { setPadding(0, D.dp(context, 18), 0, 0) })
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        }
+    }
+
+    private fun showRemote() {
+        remotePanel.alpha = 0f; remotePanel.visibility = View.VISIBLE
+        remotePanel.animate().alpha(1f).setInterpolator(D.EASE).setDuration(D.SLOW).start()
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) LastMove.record(e.keyCode)
+        if (remotePanel.visibility == View.VISIBLE) {
+            if (e.action == KeyEvent.ACTION_UP && (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER))
+                remotePanel.animate().alpha(0f).setDuration(D.FAST).withEndAction { remotePanel.visibility = View.GONE }.start()
+            return true
+        }
+        return super.dispatchKeyEvent(e)
     }
 }
 
@@ -40,34 +118,37 @@ class SetupActivity : Activity() {
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
-        val u = ui(this)
-        log = u.text("", 16f, 0xDDFFFFFF.toInt()).apply { setLineSpacing(0f, 1.25f) }
-        scroll = ScrollView(this).apply { addView(log) }
+        val backdrop = PhotoBackdrop(this).apply { setBlur(40f) }
+        Backdrop.bitmap?.let { backdrop.show(it, animate = false) }
 
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false }
-        fun btn(label: String, color: Int, action: () -> Unit) = u.tile(label, color, null, widthDp = 190, onClick = action).also {
-            buttons.addView(it, LinearLayout.LayoutParams(it.layoutParams.width, it.layoutParams.height).apply { rightMargin = u.dp(20) })
+        log = D.text(this, "", 13f, D.TEXT_2).apply { setLineSpacing(0f, 1.4f) }
+        scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(log) }
+
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun btn(label: String, action: () -> Unit) = buttons.addView(PillButton(this, label, action),
+            LinearLayout.LayoutParams(-2, -2).apply { rightMargin = D.dp(this@SetupActivity, 12) })
+        btn("Run Tune-up") { runAsync { Tuneup.run(this, ::append) } }
+        btn("Test Connection") {
+            runAsync { append(if (SelfAdb.isWorking()) "✓ ADB works. The remote and tune-up are ready." else "✗ Can't reach ADB. See the steps above.") }
         }
-        btn("Run tune-up", 0xFF1F7A5C.toInt()) { runAsync { Tuneup.run(this, ::append) } }
-        btn("Test connection", 0xFF2A3350.toInt()) {
-            runAsync { append(if (SelfAdb.isWorking()) "✓ ADB works — remote & tune-up are ready." else "✗ ADB not reachable. See steps above.") }
+        btn("Show Hidden Apps") { Prefs.unhideAll(this); append("✓ All hidden apps are back in All Apps.") }
+        btn("Undo Everything") { runAsync { Tuneup.restoreAll(this, ::append) } }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(D.dp(context, D.MARGIN_X), D.dp(context, D.MARGIN_TOP), D.dp(context, D.MARGIN_X), D.dp(context, 32))
+            addView(D.text(context, "Setup", 22f, D.TEXT_1, "SemiBold"))
+            addView(D.text(context,
+                "Turn on ADB Debugging in Settings › My Fire TV › Developer Options first. " +
+                "If the TV asks “Allow USB debugging?”, tick Always allow and press OK.",
+                13f, D.TEXT_2).apply { setLineSpacing(0f, 1.35f); setPadding(0, D.dp(context, 10), D.dp(context, 200), D.dp(context, 24)) })
+            addView(buttons)
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = D.dp(context, 24) })
         }
-        btn("Undo everything", 0xFF6B2B2B.toInt()) { runAsync { Tuneup.restoreAll(::append) } }
-
-        val idleRow = u.text("Wallpaper starts after ${Prefs.idleMinutes(this)} min idle  (change it from the phone remote)", 15f, 0xAAFFFFFF.toInt())
-
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0E1220.toInt())
-            setPadding(u.dp(56), u.dp(40), u.dp(56), u.dp(32)); clipChildren = false
-            addView(u.text("Setup & tune-up", 34f, Color.WHITE, light = true))
-            addView(u.text(
-                "Before running: Settings › My Fire TV › Developer Options › turn ON “ADB Debugging”.\n" +
-                "(No Developer Options? Settings › My Fire TV › About › click your TV's name 7 times.)\n" +
-                "When the TV asks “Allow USB debugging?”, tick “Always allow” and press OK.",
-                16f, 0xCCFFFFFF.toInt()).apply { setPadding(0, u.dp(12), 0, u.dp(20)) })
-            addView(buttons, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = u.dp(16) })
-            addView(idleRow)
-            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = u.dp(16) })
+        setContentView(FrameLayout(this).apply {
+            addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+            addView(View(context).apply { setBackgroundColor(0xB3000000.toInt()) }, FrameLayout.LayoutParams(-1, -1))
+            addView(content, FrameLayout.LayoutParams(-1, -1))
         })
         buttons.getChildAt(0).requestFocus()
     }

@@ -23,7 +23,8 @@ object Net {
     }
 
     /** Downloads (and caches on disk) a wallpaper, decoded at TV resolution to save memory. */
-    fun bitmap(ctx: Context, url: String): Bitmap? = try {
+    fun bitmap(ctx: Context, url: String): Bitmap? = if (url.startsWith("skyline://"))
+        SkylineArt.render(url.removePrefix("skyline://").toIntOrNull() ?: 7) else try {
         val f = File(ctx.cacheDir, "wp_" + url.hashCode().toUInt().toString(16) + ".jpg")
         if (!f.exists()) {
             val c = URL(url).openConnection() as HttpURLConnection
@@ -43,7 +44,7 @@ object Net {
 object Wallpapers {
     data class Photo(val url: String, val caption: String)
 
-    val SOURCES = listOf("nyc", "album", "daily")
+    val SOURCES = listOf("skyline", "nyc", "album", "daily")
     private class Cached(val at: Long, val key: String, val photos: List<Photo>)
     private val cache = HashMap<String, Cached>()
 
@@ -57,11 +58,12 @@ object Wallpapers {
             when (source) {
                 "album" -> googleAlbum(Prefs.albumUrl(ctx))
                 "daily" -> daily()
+                "skyline" -> (0 until 24).map { Photo("skyline://${7 + it * 101}", "") }
                 else -> nycSkylines()
             }
         } catch (e: Exception) { emptyList() }
         if (photos.isEmpty() && source != "nyc") return list(ctx, "nyc")
-        val shuffled = photos.shuffled()
+        val shuffled = if (source == "skyline") photos else photos.shuffled()   // skyline: start with the preview one
         synchronized(cache) { cache[source] = Cached(System.currentTimeMillis(), key, shuffled) }
         return shuffled
     }

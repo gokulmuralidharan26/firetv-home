@@ -4,9 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -20,7 +18,6 @@ import com.android.resources.TouchScreen
 import com.android.resources.UiMode
 import org.junit.Rule
 import org.junit.Test
-import kotlin.random.Random
 
 /**
  * Renders FireHome's screens at the TV's real size (1920×1080) so the design can be reviewed
@@ -40,34 +37,7 @@ class DesignShots {
 
     private val ctx: Context get() = paparazzi.context
 
-    /** A dusk skyline stand-in for the real NYC photos. */
-    private fun skyline(): Bitmap {
-        val w = 1920; val h = 1080
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(),
-            intArrayOf(0xFF0E1630.toInt(), 0xFF2B3A67.toInt(), 0xFF8A5A7A.toInt(), 0xFFE39A6B.toInt()),
-            floatArrayOf(0f, 0.45f, 0.72f, 0.9f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p); p.shader = null
-        val r = Random(7)
-        for (layer in 0..1) {
-            var x = -20f
-            while (x < w) {
-                val bw = 40f + r.nextFloat() * 90f
-                val bh = (if (layer == 0) 260f else 160f) + r.nextFloat() * (if (layer == 0) 520f else 320f)
-                p.color = if (layer == 0) 0xFF141A2E.toInt() else 0xFF0A0D18.toInt()
-                val top = h - bh
-                c.drawRect(x, top, x + bw, h.toFloat(), p)
-                if (r.nextFloat() < 0.15f) c.drawRect(x + bw / 2 - 3, top - 60, x + bw / 2 + 3, top, p)
-                p.color = 0xCCFFD58A.toInt()
-                var wy = top + 14
-                while (wy < h - 10) { var wx = x + 8; while (wx < x + bw - 8) { if (r.nextFloat() < 0.28f) c.drawRect(wx, wy, wx + 5, wy + 7, p); wx += 12 }; wy += 16 }
-                x += bw + 4
-            }
-        }
-        return bmp
-    }
+    private fun skyline(): Bitmap = SkylineArt.render(7)
 
     private fun banner(text: String, bg: Int, fg: Int = Color.WHITE): Drawable {
         val bmp = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)

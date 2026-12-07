@@ -20,10 +20,10 @@ object Prefs {
     fun setFahrenheit(c: Context, f: Boolean) = sp(c).edit().putBoolean("f", f).apply()
 
     /**
-     * Where photos come from: "nyc" (New York skylines), "album" (your shared Google Photos album)
+     * Where photos come from: "skyline" (FireHome's illustrated dusk skyline), "nyc" (New York skyline photos), "album" (your shared Google Photos album)
      * or "daily" (photo of the day). The home-screen background and the screensaver are set separately.
      */
-    fun bgSource(c: Context) = sp(c).getString("bgSource", "nyc") ?: "nyc"
+    fun bgSource(c: Context) = sp(c).getString("bgSource", "skyline") ?: "skyline"
     fun setBgSource(c: Context, v: String) = sp(c).edit().putString("bgSource", v).apply()
     fun saverSource(c: Context) = sp(c).getString("saverSource", null) ?: if (albumUrl(c).isNotEmpty()) "album" else "nyc"
     fun setSaverSource(c: Context, v: String) = sp(c).edit().putString("saverSource", v).apply()

@@ -38,7 +38,12 @@ object AppCatalog {
         Pin("Hulu", listOf("com.hulu.plus", "com.hulu.livingroomplus")),
         Pin("Disney+", listOf("com.disney.disneyplus")),
         Pin("HBO Max", listOf("com.wbd.stream", "com.hbo.hbonow", "com.hbo.max.android.tv")),
+        Pin("YouTube", listOf("com.amazon.firetv.youtube", "com.google.android.youtube.tv", "com.google.android.youtube")),
+        Pin("Paramount+", listOf("com.cbs.ott", "com.cbs.app")),
     )
+
+    /** Pins added in later versions: appended once to a home order you've already customised. */
+    private val laterPins = listOf("pin:YouTube", "pin:Paramount+")
 
     /** One home screen slot: [app] is null when it's a default pin that isn't installed yet. */
     data class HomeItem(val key: String, val label: String, val app: ResolvedApp?)
@@ -46,8 +51,16 @@ object AppCatalog {
     /** Home holds at most this many apps (plus All Apps): three rows of four. */
     const val MAX_HOME = 11
 
-    fun homeKeys(ctx: Context): MutableList<String> =
-        (Prefs.homeOrder(ctx) ?: homePins.map { "pin:" + it.label }).toMutableList()
+    fun homeKeys(ctx: Context): MutableList<String> {
+        val saved = Prefs.homeOrder(ctx) ?: return homePins.map { "pin:" + it.label }.toMutableList()
+        val keys = saved.toMutableList()
+        if (!Prefs.flag(ctx, "pinsV2")) {
+            Prefs.setFlag(ctx, "pinsV2")
+            for (k in laterPins) if (k !in keys && keys.none { pk -> pinFor(k)?.packages?.contains(pk) == true }) keys += k
+            Prefs.setHomeOrder(ctx, keys)
+        }
+        return keys
+    }
 
     private fun pinFor(key: String) = homePins.firstOrNull { "pin:" + it.label == key }
 

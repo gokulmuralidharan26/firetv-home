@@ -35,15 +35,17 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
     private val h = Handler(Looper.getMainLooper())
     private var idx = 0
     private var front = a
+    private var city: CityScape? = null
+    private val scrim = View(ctx).apply {
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x66000000, 0x00000000, 0x00000000, 0x88000000.toInt()))
+    }
 
     init {
         setBackgroundColor(Color.BLACK)
         addView(a, LayoutParams(-1, -1)); addView(b, LayoutParams(-1, -1))
         // Gentle shading top-right (time) and bottom (place name)
-        addView(View(ctx).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x66000000, 0x00000000, 0x00000000, 0x88000000.toInt()))
-        }, LayoutParams(-1, -1))
+        addView(scrim, LayoutParams(-1, -1))
         // Time, date, weather and what's playing: small, top-right
         val info = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.END
@@ -101,7 +103,19 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    fun start() { h.post(tick); h.post(next) }
+    fun start() {
+        h.post(tick)
+        if (Prefs.saverSource(context) == "city") {
+            // The animated city instead of photos
+            if (city == null) city = CityScape(context).also { addView(it, 0, LayoutParams(-1, -1)) }
+            city?.visibility = VISIBLE
+            a.visibility = GONE; b.visibility = GONE; scrim.visibility = GONE; caption.text = ""
+        } else {
+            city?.let { removeView(it) }; city = null
+            a.visibility = VISIBLE; b.visibility = VISIBLE; scrim.visibility = VISIBLE
+            h.post(next)
+        }
+    }
     fun stop() { h.removeCallbacksAndMessages(null) }
 }
 

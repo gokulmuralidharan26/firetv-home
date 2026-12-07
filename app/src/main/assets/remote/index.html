@@ -121,7 +121,7 @@
   <label class="note">Home screen background</label>
   <select id="bgSrc"><option value="skyline">Illustrated skyline</option><option value="nyc">New York City skyline photos</option><option value="album">My Google Photos album</option><option value="daily">Photo of the day</option></select>
   <label class="note">Screensaver</label>
-  <select id="saverSrc"><option value="skyline">Illustrated skyline</option><option value="nyc">New York City skyline photos</option><option value="album">My Google Photos album</option><option value="daily">Photo of the day</option></select>
+  <select id="saverSrc"><option value="city">Animated city</option><option value="skyline">Illustrated skyline</option><option value="nyc">New York City skyline photos</option><option value="album">My Google Photos album</option><option value="daily">Photo of the day</option></select>
   <label class="note">Google Photos shared-album link</label>
   <input id="album" placeholder="https://photos.app.goo.gl/…" autocomplete="off" autocapitalize="off" inputmode="url">
   <div class="row r3" style="grid-template-columns:1fr"><button id="saveAlbum" style="font-size:16px">Use this album</button></div>
@@ -239,7 +239,7 @@ function renderStatus(s) {
   $('#weatherNote').textContent = s.weather ? `Now: ${s.weather}${s.city ? ' in ' + s.city : ''}` : '';
   if (document.activeElement !== $('#idle')) $('#idle').value = String(s.idle);
   if (document.activeElement !== $('#bgSrc')) $('#bgSrc').value = s.bg || 'skyline';
-  if (document.activeElement !== $('#saverSrc')) $('#saverSrc').value = s.saver || 'nyc';
+  if (document.activeElement !== $('#saverSrc')) $('#saverSrc').value = s.saver || 'city';
   if (document.activeElement !== $('#album') && !$('#album').value) $('#album').value = s.album || '';
   if (document.activeElement !== $('#unit')) $('#unit').value = s.fahrenheit ? '1' : '0';
 }

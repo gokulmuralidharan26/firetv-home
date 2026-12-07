@@ -49,7 +49,7 @@ class RemoteServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                         Weather.setCity(ctx, it).also { Weather.refresh(ctx) } ?: return json(JSONObject().put("error", "City not found"))
                     }
                     p["bg"]?.takeIf { it in Wallpapers.SOURCES }?.let { Prefs.setBgSource(ctx, it) }
-                    p["saver"]?.takeIf { it in Wallpapers.SOURCES }?.let { Prefs.setSaverSource(ctx, it) }
+                    p["saver"]?.takeIf { it in Wallpapers.SAVER_SOURCES }?.let { Prefs.setSaverSource(ctx, it) }
                     var albumCount = -1
                     p["album"]?.let { raw ->
                         val link = raw.trim()

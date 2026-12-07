@@ -45,6 +45,8 @@ object Wallpapers {
     data class Photo(val url: String, val caption: String)
 
     val SOURCES = listOf("skyline", "nyc", "album", "daily")
+    /** The screensaver can also be the animated city (CityScape), which isn't a photo source. */
+    val SAVER_SOURCES = listOf("city") + SOURCES
     private class Cached(val at: Long, val key: String, val photos: List<Photo>)
     private val cache = HashMap<String, Cached>()
 

@@ -375,13 +375,29 @@ class HomeView(c: Context) : FrameLayout(c) {
         hint.animate().alpha(1f).setDuration(D.FAST).start()
     }
 
+    /** Columns in use: 4, or 5 when that keeps everything to two full rows. */
+    var cols = COLS
+        private set
+
+    /** Lays out the tiles; the last one (All Apps) always lands in the bottom-right corner. */
     fun setTiles(tiles: List<TileView>) {
         grid.removeAllViews()
-        // Equal space on both sides of every tile, so the grid sits exactly centred
-        for (t in tiles) grid.addView(t, GridLayout.LayoutParams().apply {
+        val n = tiles.size
+        cols = if (n in 9..10) 5 else COLS
+        grid.columnCount = cols
+        val rows = (n + cols - 1) / cols
+        val spacers = rows * cols - n
+        fun lp() = GridLayout.LayoutParams().apply {
             width = ViewGroup.LayoutParams.WRAP_CONTENT; height = ViewGroup.LayoutParams.WRAP_CONTENT
+            // Equal space on both sides of every tile, so the grid sits exactly centred
             setMargins(D.dp(context, (GAP - 8) / 2), D.dp(context, 22), D.dp(context, (GAP - 8) / 2), D.dp(context, 0))
-        })
+        }
+        for ((i, t) in tiles.withIndex()) {
+            if (i == n - 1) repeat(spacers) {
+                grid.addView(View(context), lp().apply { width = D.dp(context, TILE_DP); height = 1 })
+            }
+            grid.addView(t, lp())
+        }
     }
 
     fun setClock(timeText: String, metaText: String) { time.text = timeText; meta.text = metaText }

@@ -129,8 +129,8 @@ class MainActivity : Activity() {
             if (e.action == KeyEvent.ACTION_DOWN) when (e.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> moveBy(-1)
                 KeyEvent.KEYCODE_DPAD_RIGHT -> moveBy(1)
-                KeyEvent.KEYCODE_DPAD_UP -> moveBy(-HomeView.COLS)
-                KeyEvent.KEYCODE_DPAD_DOWN -> moveBy(HomeView.COLS)
+                KeyEvent.KEYCODE_DPAD_UP -> moveBy(-home.cols)
+                KeyEvent.KEYCODE_DPAD_DOWN -> moveBy(home.cols)
             }
             if (e.action == KeyEvent.ACTION_UP && e.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK)) endMove()
             return true

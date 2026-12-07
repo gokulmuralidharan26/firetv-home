@@ -64,6 +64,8 @@ class DesignShots {
             Triple("Hulu", banner("hulu", 0xFF0B0C0F.toInt(), 0xFF1CE783.toInt()), null),
             Triple("Disney+", banner("Disney+", 0xFF0E1A5C.toInt()), null),
             Triple("HBO Max", null, null),
+            Triple("YouTube", banner("YouTube", 0xFF0F0F0F.toInt(), 0xFFFF0033.toInt()), null),
+            Triple("Paramount+", banner("Paramount+", 0xFF0064FF.toInt()), null),
         )
         val tiles = apps.map { (l, b, i) -> TileView(ctx, l, b, i, HomeView.TILE_DP, {}) }
         return tiles + TileView(ctx, "All Apps", null, DotsDrawable(), HomeView.TILE_DP, {})
@@ -83,6 +85,10 @@ class DesignShots {
     @Test fun home_idle() = paparazzi.snapshot(home(null))
     @Test fun home_focused() = paparazzi.snapshot(home(0))
     @Test fun home_playing() = paparazzi.snapshot(home(2).apply { setPlaying("▶  Espresso  —  Sabrina Carpenter  ·  Spotify") })
+
+    @Test fun screensaver_city() {
+        paparazzi.snapshot(CityScape(paparazzi.context).apply { fixedT = 21f })
+    }
 
     @Test fun all_apps() {
         Backdrop.bitmap = skyline()

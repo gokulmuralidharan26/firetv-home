@@ -25,7 +25,7 @@ object Prefs {
      */
     fun bgSource(c: Context) = sp(c).getString("bgSource", "skyline") ?: "skyline"
     fun setBgSource(c: Context, v: String) = sp(c).edit().putString("bgSource", v).apply()
-    fun saverSource(c: Context) = sp(c).getString("saverSource", null) ?: if (albumUrl(c).isNotEmpty()) "album" else "nyc"
+    fun saverSource(c: Context) = sp(c).getString("saverSource", null) ?: if (albumUrl(c).isNotEmpty()) "album" else "city"
     fun setSaverSource(c: Context, v: String) = sp(c).edit().putString("saverSource", v).apply()
 
     /** A Google Photos *shared album* link, e.g. https://photos.app.goo.gl/AbCd1234 */
@@ -61,4 +61,7 @@ object Prefs {
     fun allowAmazonHomeFor(c: Context, ms: Long) =
         sp(c).edit().putLong("allowAmazon", SystemClock.elapsedRealtime() + ms).apply()
     fun stopAllowingAmazonHome(c: Context) = sp(c).edit().putLong("allowAmazon", 0L).apply()
+    /** One-time migrations. */
+    fun flag(c: Context, name: String) = sp(c).getBoolean("flag_$name", false)
+    fun setFlag(c: Context, name: String) = sp(c).edit().putBoolean("flag_$name", true).apply()
 }

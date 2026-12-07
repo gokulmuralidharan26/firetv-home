@@ -18,7 +18,12 @@
 - Launch any app, set a sleep timer, start the wallpaper, and set your weather city and idle time.
 - Use **Share → Add to Home Screen** and it opens like a normal app.
 
-## 1. Build the APK (one time, on a computer)
+## 1. Get the APK
+
+**Already built:** [`dist/FireHome-v1.0.apk`](dist/FireHome-v1.0.apk). Skip to step 2.
+
+To build it yourself after changing the code:
+
 
 **Easiest way:** install [Android Studio](https://developer.android.com/studio). Choose **Open** and select this folder, then use **Build › Build App Bundle(s)/APK(s) › Build APK(s)**.
 

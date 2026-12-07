@@ -80,8 +80,8 @@ class CityScape(c: Context) : View(c) {
 
         //               minH   maxH   minW  maxW  body                   rim                    lit    win  spires tanks speed reflect
         layers += layer(r, 0.20f, 0.52f, 40f, 110f, 0xFF262D58.toInt(), 0xFF4B4A80.toInt(), 0.10f, 3f, 0.30f, 0f, 5f, 0)
-        layers += layer(r, 0.14f, 0.58f, 55f, 140f, 0xFF171C3E.toInt(), 0xFF3F3A68.toInt(), 0.22f, 4f, 0.30f, 0.15f, 13f, 70)
-        layers += layer(r, 0.07f, 0.30f, 80f, 190f, 0xFF0B0E20.toInt(), 0xFF2D2A4C.toInt(), 0.30f, 5f, 0.10f, 0.40f, 28f, 95)
+        layers += layer(r, 0.14f, 0.58f, 55f, 140f, 0xFF171C3E.toInt(), 0xFF3F3A68.toInt(), 0.22f, 4f, 0.30f, 0.15f, 13f, 0)
+        layers += layer(r, 0.07f, 0.30f, 80f, 190f, 0xFF0B0E20.toInt(), 0xFF2D2A4C.toInt(), 0.30f, 5f, 0.10f, 0.40f, 28f, 110)
 
         stars.clear()
         repeat(160) {
@@ -286,16 +286,16 @@ class CityScape(c: Context) : View(c) {
             val x = loop - wrap(car[0] + t * 150 * u, loop) - 200 * u
             val len = car[1]; val y = groundY - 3 * u
             p.color = 0xFF0A0C18.toInt(); cv.drawRect(x, y - 8 * u, x + len, y, p)
-            drawGlow(cv, glowWhite, x, y - 4 * u, 11 * u, 220)
-            drawGlow(cv, glowRed, x + len, y - 4 * u, 6 * u, 200)
+            drawGlow(cv, glowWhite, x, y - 4 * u, 16 * u, 235)
+            drawGlow(cv, glowRed, x + len, y - 4 * u, 9 * u, 220)
         }
         // Near lane: heading right
         for (car in laneA) {
             val x = wrap(car[0] + t * 115 * u, loop) - 200 * u
             val len = car[1]; val y = groundY + 4 * u
             p.color = 0xFF0C0E1A.toInt(); cv.drawRect(x, y - 10 * u, x + len, y, p)
-            drawGlow(cv, glowWarm, x + len, y - 5 * u, 14 * u, 240)
-            drawGlow(cv, glowRed, x, y - 5 * u, 7 * u, 220)
+            drawGlow(cv, glowWarm, x + len, y - 5 * u, 20 * u, 250)
+            drawGlow(cv, glowRed, x, y - 5 * u, 10 * u, 235)
         }
         // The deck itself, with a lit railing line
         p.color = 0xFF04060D.toInt(); cv.drawRect(0f, groundY + 4 * u, w, groundY + deckH, p)

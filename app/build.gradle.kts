@@ -27,6 +27,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // Sideloaded, not published to Google Play, so the Play target-SDK rule does not apply.
+    lint { disable += "ExpiredTargetSdkVersion" }
     packaging { resources { excludes += setOf("META-INF/*.kotlin_module", "META-INF/versions/**") } }
 }
 

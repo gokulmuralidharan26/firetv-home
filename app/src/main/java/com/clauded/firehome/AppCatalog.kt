@@ -33,6 +33,27 @@ object AppCatalog {
         "com.amazon.tv.quicksettings.ui", "com.amazon.tv.quicksettings.ui.curiosity.overlay",
     )
 
+    /**
+     * Amazon's built-in apps that are real things you'd open. Every other built-in Amazon package
+     * with a launcher entry is a system screen (Quick Settings, Profile UI, ...) and is left out.
+     */
+    private val amazonKeep = setOf(
+        "com.amazon.venezia",                                    // Appstore
+        "com.amazon.firebat", "com.amazon.avod", "com.amazon.amazonvideo.livingroom",   // Prime Video
+        "com.amazon.cloud9",                                     // Silk browser
+        "com.amazon.tv.livetv",                                  // Live TV / antenna
+        "com.amazon.firetv.youtube", "com.amazon.firetv.youtube.tv",
+        "com.amazon.bueller.music", "com.amazon.photos", "com.amazon.spiderpork",
+        "com.amazon.minitv.android.app", "com.amazon.imdb.tv.android.app",
+    )
+
+    private fun isSystemScreen(pm: PackageManager, pkg: String): Boolean {
+        if (!pkg.startsWith("com.amazon.") || pkg in amazonKeep) return false
+        return try {
+            pm.getApplicationInfo(pkg, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+        } catch (e: Exception) { false }
+    }
+
     fun resolveFavorites(ctx: Context): List<ResolvedApp> {
         val pm = ctx.packageManager
         return favorites.mapNotNull { fav ->
@@ -52,6 +73,7 @@ object AppCatalog {
             for (ri in pm.queryIntentActivities(intent, 0)) {
                 val pkg = ri.activityInfo.packageName
                 if (pkg == ctx.packageName || pkg in notApps || pkg in hidden || !seen.add(pkg)) continue
+                if (isSystemScreen(pm, pkg)) continue
                 out += ResolvedApp(pkg, ri.loadLabel(pm).toString(), 0xFF2A3350.toInt(), pkg, banner(pm, pkg), icon(pm, pkg))
             }
         }

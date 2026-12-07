@@ -12,8 +12,8 @@ android {
         applicationId = "com.clauded.firehome"
         minSdk = 26          // Fire OS 7 (API 28) and Fire OS 8 (API 30) are both covered
         targetSdk = 30       // Fire OS 8 is Android 11
-        versionCode = 10
-        versionName = "1.7"
+        versionCode = 11
+        versionName = "1.7.1"
     }
 
     buildTypes {

@@ -27,15 +27,21 @@ import android.view.accessibility.AccessibilityEvent
  */
 class HomeGuardService : AccessibilityService() {
     private var lastJump = 0L
+    private var lastStoreAt = 0L
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        if (e.packageName?.toString() != "com.amazon.tv.launcher") return
+        val pkg = e.packageName?.toString() ?: return
+        val now = SystemClock.elapsedRealtime()
+        // The Appstore shows its search and app pages inside Amazon's launcher. When the launcher
+        // opens straight from the Appstore, let it stay for a while so apps can be installed.
+        if (pkg == AppCatalog.STORE) { lastStoreAt = now; return }
+        if (pkg != "com.amazon.tv.launcher") return
+        if (now - lastStoreAt < 3_000) { Prefs.allowAmazonHomeFor(this, STORE_MS); return }
         val cls = e.className?.toString() ?: ""
         // Let Amazon's Settings / Live TV / Inputs screens (also in that package) through.
         if (cls.contains("settings", true) || cls.contains("livetv", true) || cls.contains("input", true)) return
         if (Prefs.allowAmazonHomeUntil(this) > SystemClock.elapsedRealtime()) return
-        val now = SystemClock.elapsedRealtime()
         if (now - lastJump < 400) return
         lastJump = now
         startActivity(Intent(this, MainActivity::class.java)
@@ -43,6 +49,8 @@ class HomeGuardService : AccessibilityService() {
     }
 
     override fun onInterrupt() {}
+
+    companion object { const val STORE_MS = 5 * 60_000L }
 }
 
 /** Gives us access to media sessions so the home screen & phone remote can show what's playing. */

@@ -50,6 +50,7 @@ class AllAppsActivity : Activity() {
         view.addPill(PillButton(this, "Phone Remote") { showRemote() })
         view.addPill(PillButton(this, "Screensaver") { startActivity(Intent(this, ScreensaverActivity::class.java)) })
         view.addPill(PillButton(this, "Setup") { startActivity(Intent(this, SetupActivity::class.java)) })
+        view.addPill(PillButton(this, "Appstore") { AppCatalog.openInStore(this) })
         view.addPill(PillButton(this, "Settings") {
             Prefs.allowAmazonHomeFor(this, 60_000)
             startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

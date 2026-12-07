@@ -50,8 +50,17 @@ object AppCatalog {
     }
 
     /** Opens the Amazon Appstore at an app, so a missing pinned app is one click away. */
-    fun openInStore(ctx: Context, name: String) {
-        val q = android.net.Uri.encode(name)
+    const val STORE = "com.amazon.venezia"
+
+    /** Opens the Appstore, or its search for [name]. The home guard steps aside while it's up. */
+    fun openInStore(ctx: Context, name: String? = null) {
+        Prefs.allowAmazonHomeFor(ctx, HomeGuardService.STORE_MS)
+        if (name == null) {
+            ctx.packageManager.getLaunchIntentForPackage(STORE)?.let {
+                ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return
+            }
+        }
+        val q = android.net.Uri.encode(name ?: "")
         for (u in listOf("amzn://apps/android?s=$q", "market://search?q=$q")) {
             try {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

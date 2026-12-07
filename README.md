@@ -3,7 +3,8 @@
 ## What you get
 
 **On the TV (`app/`)**
-- A clean home screen with no ads and no sponsored rows. It has a big clock and date, the weather, and your apps: Netflix, Prime Video, YouTube, Hulu, HBO Max and Spotify. A tile only shows up if that app is installed.
+- A clean home screen with no ads, styled like a modern streaming box: a big photo across the top with the time, a row of your main apps that lift and tilt as you move, and every other app one press Down on a blurred background.
+- No ads and no sponsored rows. It has a big clock and date, the weather, and your apps: Netflix, Prime Video, YouTube, Hulu, HBO Max and Spotify. A tile only shows up if that app is installed.
 - A **Now playing** pill that shows what Spotify, YouTube and other apps are playing.
 - After 3 minutes idle (you can change this), a **wallpaper slideshow** starts. It shows Bing's photo of the day plus random photos, slowly panning and zooming, with the clock and weather on top. It is also registered as the TV's system screensaver, so it appears inside other apps too.
 - A **QR code** in the corner. Scan it with your phone camera and the remote opens.
@@ -20,7 +21,7 @@
 
 ## 1. Get the APK
 
-**Already built:** [`dist/FireHome-v1.2.apk`](dist/FireHome-v1.2.apk). Skip to step 2.
+**Already built:** [`dist/FireHome-v1.3.apk`](dist/FireHome-v1.3.apk). Skip to step 2.
 
 To build it yourself after changing the code:
 

@@ -27,11 +27,11 @@ import kotlin.random.Random
 class AmbientView(ctx: Context) : FrameLayout(ctx) {
     private val a = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val b = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
-    private val clock = ui(ctx).text("", 110f, Color.WHITE, light = true)
-    private val date = ui(ctx).text("", 26f, 0xDDFFFFFF.toInt())
-    private val weather = ui(ctx).text("", 26f, 0xDDFFFFFF.toInt())
-    private val caption = ui(ctx).text("", 14f, 0x99FFFFFF.toInt())
-    private val playing = ui(ctx).text("", 20f, 0xEEFFFFFF.toInt())
+    private val clock = ui(ctx).text("", 44f, Color.WHITE).apply { gravity = Gravity.END }
+    private val date = ui(ctx).text("", 18f, 0xDDFFFFFF.toInt()).apply { gravity = Gravity.END }
+    private val weather = ui(ctx).text("", 18f, 0xDDFFFFFF.toInt()).apply { gravity = Gravity.END }
+    private val caption = ui(ctx).text("", 22f, Color.WHITE)
+    private val playing = ui(ctx).text("", 18f, 0xEEFFFFFF.toInt()).apply { gravity = Gravity.END }
     private val h = Handler(Looper.getMainLooper())
     private var idx = 0
     private var front = a
@@ -39,19 +39,22 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
     init {
         setBackgroundColor(Color.BLACK)
         addView(a, LayoutParams(-1, -1)); addView(b, LayoutParams(-1, -1))
+        // Gentle shading top-right (time) and bottom (place name)
         addView(View(ctx).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xCC000000.toInt(), 0x00000000))
-        }, LayoutParams(-1, ui(ctx).dp(300), Gravity.BOTTOM))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x66000000, 0x00000000, 0x00000000, 0x88000000.toInt()))
+        }, LayoutParams(-1, -1))
+        // Time, date, weather and what's playing: small, top-right
         val info = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(playing); addView(clock); addView(date); addView(weather)
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.END
+            addView(clock); addView(date); addView(weather); addView(playing)
         }
-        addView(info, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-            setMargins(ui(ctx).dp(56), 0, 0, ui(ctx).dp(40))
+        addView(info, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+            setMargins(0, ui(ctx).dp(40), ui(ctx).dp(56), 0)
         })
-        addView(caption, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(0, 0, ui(ctx).dp(40), ui(ctx).dp(28))
+        // Where the photo was taken, bottom-left
+        addView(caption, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
+            setMargins(ui(ctx).dp(56), 0, ui(ctx).dp(200), ui(ctx).dp(44))
         })
     }
 
@@ -60,7 +63,7 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
             val now = Date()
             clock.text = DateFormat.getTimeFormat(context).format(now)
             date.text = DateFormat.format("EEEE, MMMM d", now)
-            Weather.latest?.let { weather.text = "${it.icon}  ${it.temp}°  ${it.desc}" }
+            Weather.latest?.let { weather.text = "${it.icon}  ${it.temp}°" }
             val np = NowPlaying.current(context)
             playing.text = if (np != null && np.playing) "♪  ${np.title}${if (np.artist.isNotEmpty()) " — " + np.artist else ""}" else ""
             playing.visibility = if (playing.text.isEmpty()) GONE else VISIBLE
@@ -91,7 +94,8 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
                 back.animate().scaleX(1.12f).scaleY(1.12f).translationX(dx).translationY(dy)
                     .setDuration(24_000).start()
                 front = back
-                caption.text = cap
+                caption.alpha = 0f; caption.text = cap
+                caption.animate().alpha(1f).setStartDelay(1200).setDuration(1200).start()
             }
         }
     }

@@ -20,7 +20,7 @@
 
 ## 1. Get the APK
 
-**Already built:** [`dist/FireHome-v1.0.apk`](dist/FireHome-v1.0.apk). Skip to step 2.
+**Already built:** [`dist/FireHome-v1.1.apk`](dist/FireHome-v1.1.apk). Skip to step 2.
 
 To build it yourself after changing the code:
 
@@ -51,7 +51,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 (Another option: upload the APK to Google Drive or Dropbox and open the link with the free **Downloader** app on the TV.)
 
 ## 4. First run
-1. Open **Home** from *Your Apps & Channels*.
+1. Open **FireHome** from *Your Apps & Channels*.
 2. Go to **Setup & tune-up › Run tune-up**. When the TV asks **"Allow USB debugging?"**, tick **Always allow** and press **OK**. If the tune-up stopped at that prompt, run it again.
 3. Press the Home button on the Fire TV remote. You should land on the new screen.
 4. Scan the QR code with your phone to open the remote.

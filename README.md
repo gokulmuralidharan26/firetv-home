@@ -73,6 +73,13 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 3. Press the Home button on the Fire TV remote. You should land on the new screen.
 4. Scan the QR code with your phone to open the remote.
 
+## Remote controls
+
+- **Hold OK on a home app:** Move it with the arrows (OK to drop) or Remove from Home.
+- **Hold OK in All Apps:** Add to Home / Remove from Home, or Hide from All Apps.
+- **Appstore:** use the Appstore button in All Apps (or a "Get in Appstore" tile). FireHome steps aside while you browse and install.
+- **Escape hatch:** press **Back 10 times** on the home screen to pause FireHome and go to Amazon's home. Opening FireHome again turns it back on.
+
 ## How it works (and the honest limits)
 - **Home button:** Fire OS won't let a third-party app become the default home screen. Amazon blocked that in 2023. So an accessibility service watches for Amazon's home screen and instantly opens this one on top. You may see a split-second flash of the Amazon screen. A future Fire OS update could break this. If that happens, the app still works from *Your Apps*.
 - **Bloatware:** apps are *disabled* with `pm disable-user`, not deleted. Amazon's launcher, Appstore, Live TV/inputs, Settings and Alexa are deliberately left alone, because removing them breaks the TV. That list is `Tuneup.neverTouch`. Package names differ between models, so any that aren't on your TV are skipped.

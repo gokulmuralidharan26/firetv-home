@@ -161,6 +161,7 @@ object AppCatalog {
 
     fun launch(ctx: Context, pkg: String): Boolean {
         val i = launchIntent(ctx, pkg) ?: return false
+        if (pkg == STORE) Prefs.allowAmazonHomeFor(ctx, HomeGuardService.STORE_MS)
         return try { ctx.startActivity(i); Prefs.recordLaunch(ctx, pkg); true } catch (e: Exception) { false }
     }
 

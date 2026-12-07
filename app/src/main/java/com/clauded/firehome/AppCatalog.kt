@@ -30,6 +30,7 @@ object AppCatalog {
     private val notApps = setOf(
         "com.amazon.tv.launcher", "com.amazon.tv.settings.v2", "com.amazon.tv.settings",
         "com.android.settings", "com.android.tv.settings", "com.amazon.firehomestarter",
+        "com.amazon.tv.quicksettings.ui", "com.amazon.tv.quicksettings.ui.curiosity.overlay",
     )
 
     fun resolveFavorites(ctx: Context): List<ResolvedApp> {

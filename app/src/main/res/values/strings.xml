@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guard_description">Opens your custom home screen whenever the Home button is pressed, instead of the Amazon home screen with ads.</string>
+</resources>

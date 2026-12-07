@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="320" android:endY="180"
+                android:startColor="#FF1B2340" android:endColor="#FF5B3A8E" />
+        </aapt:attr>
+    </path>
+    <!-- simple house glyph -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M160,48 L210,92 L198,92 L198,132 L174,132 L174,106 L146,106 L146,132 L122,132 L122,92 L110,92 Z" />
+</vector>

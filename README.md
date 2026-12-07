@@ -6,7 +6,8 @@
 - A clean home screen with no ads, styled like a modern streaming box: a big photo across the top with the time, a row of your main apps that lift and tilt as you move, and every other app one press Down on a blurred background.
 - No ads and no sponsored rows. It has a big clock and date, the weather, and your apps: Netflix, Prime Video, YouTube, Hulu, HBO Max and Spotify. A tile only shows up if that app is installed.
 - A **Now playing** pill that shows what Spotify, YouTube and other apps are playing.
-- After 3 minutes idle (you can change this), a **wallpaper slideshow** starts. It shows Bing's photo of the day plus random photos, slowly panning and zooming, with the clock and weather on top. It is also registered as the TV's system screensaver, so it appears inside other apps too.
+- Background photos are **New York City skylines** from Wikimedia Commons (credited on screen), your own **Google Photos shared album**, or Bing's photo of the day. You choose separately for the home screen and the screensaver, in the phone remote's **More** tab.
+- After 3 minutes idle (you can change this), a **screensaver slideshow** starts. It shows those photos, slowly panning and zooming, with the clock and weather on top. It is also registered as the TV's system screensaver, so it appears inside other apps too.
 - A **QR code** in the corner. Scan it with your phone camera and the remote opens.
 - An **All apps** grid, a **Settings** shortcut, and a **Setup & tune-up** screen.
 - **One-button tune-up.** It makes the Home button open this screen, disables Amazon's ad, promo and telemetry apps, turns off ad tracking and speeds up animations. All of it is reversible with **Undo everything**. You don't need a computer.
@@ -21,7 +22,7 @@
 
 ## 1. Get the APK
 
-**Already built:** [`dist/FireHome-v1.3.apk`](dist/FireHome-v1.3.apk). Skip to step 2.
+**Already built:** [`dist/FireHome-v1.4.apk`](dist/FireHome-v1.4.apk). Skip to step 2.
 
 To build it yourself after changing the code:
 

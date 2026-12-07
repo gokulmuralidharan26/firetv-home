@@ -49,7 +49,7 @@
   nav button { flex:1; max-width:120px; background:none; border:none; color:var(--dim); font-size:12px; padding:4px 0; }
   nav button i { display:block; font-style:normal; font-size:22px; }
   nav button.on { color:var(--accent); }
-  .toast { position:fixed; left:50%; bottom:100px; transform:translateX(-50%); background:#26304d; padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast { position:fixed; left:50%; bottom:100px; transform:translateX(-50%); max-width:85vw; text-align:center; background:#26304d; padding:10px 16px; border-radius:12px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.on { opacity:1; }
   .seg { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; } .seg button { height:44px; font-size:14px; }
   .note { color:var(--dim); font-size:13px; margin:6px 2px; }
@@ -110,12 +110,22 @@
   </div>
   <p class="note" id="sleepNote"></p>
 
-  <h2>Wallpaper</h2>
+  <h2>Screensaver</h2>
   <div class="row r3" style="grid-template-columns:1fr">
-    <button id="wpNow" style="font-size:16px">🖼  Show wallpaper now</button>
+    <button id="wpNow" style="font-size:16px">🖼  Start screensaver now</button>
   </div>
-  <label class="note">Start wallpaper after this many idle minutes on the home screen</label>
+  <label class="note">Start the screensaver after this many idle minutes on the home screen</label>
   <select id="idle"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option><option>15</option><option>30</option></select>
+
+  <h2>Photos</h2>
+  <label class="note">Home screen background</label>
+  <select id="bgSrc"><option value="nyc">New York City skylines</option><option value="album">My Google Photos album</option><option value="daily">Photo of the day</option></select>
+  <label class="note">Screensaver</label>
+  <select id="saverSrc"><option value="nyc">New York City skylines</option><option value="album">My Google Photos album</option><option value="daily">Photo of the day</option></select>
+  <label class="note">Google Photos shared-album link</label>
+  <input id="album" placeholder="https://photos.app.goo.gl/…" autocomplete="off" autocapitalize="off" inputmode="url">
+  <div class="row r3" style="grid-template-columns:1fr"><button id="saveAlbum" style="font-size:16px">Use this album</button></div>
+  <p class="note">In Google Photos: open the album › Share › Create link, then paste it here. Anyone with the link can see the album.</p>
 
   <h2>Weather</h2>
   <input id="city" placeholder="City or ZIP code" autocomplete="off">
@@ -138,7 +148,7 @@ const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s)
 const buzz = () => navigator.vibrate && navigator.vibrate(12);
 const api = (path, params = {}) => fetch('/api/' + path + '?' + new URLSearchParams(params)).then(r => r.json());
 const key = (k, extra = {}) => { buzz(); return api('key', { k, ...extra }).then(ok, bad); };
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 function ok() { $('#conn').className = 'pill ok'; $('#conn').textContent = 'connected'; }
 function bad() { $('#conn').className = 'pill bad'; $('#conn').textContent = 'offline'; }
 
@@ -202,11 +212,23 @@ function loadApps() {
 
 // More
 $$('#sleep button').forEach(b => b.onclick = () => api('sleep', { min: b.dataset.m }).then(s => { renderStatus(s); toast(b.dataset.m === '0' ? 'Sleep timer off' : 'TV sleeps in ' + b.textContent); }));
-$('#wpNow').onclick = () => { api('wallpaper'); toast('Wallpaper on'); };
+$('#wpNow').onclick = () => { api('wallpaper'); toast('Screensaver on'); };
 $('#idle').onchange = e => api('settings', { idle: e.target.value }).then(() => toast('Saved'));
 $('#saveSettings').onclick = () => api('settings', { city: $('#city').value, f: $('#unit').value }).then(r => {
   if (r.error) toast(r.error); else { toast('Saved · ' + r.city); $('#city').value = ''; refresh(); }
 });
+
+$('#bgSrc').onchange = e => api('settings', { bg: e.target.value }).then(() => toast('Background updated'));
+$('#saverSrc').onchange = e => api('settings', { saver: e.target.value }).then(() => toast('Screensaver updated'));
+$('#saveAlbum').onclick = () => {
+  const link = $('#album').value.trim();
+  toast('Checking album…');
+  api('settings', { album: link }).then(r => {
+    if (r.error) toast(r.error);
+    else toast(link ? `Found ${r.albumCount} photos` : 'Album removed');
+    refresh();
+  }).catch(bad);
+};
 
 function renderStatus(s) {
   ok();
@@ -216,6 +238,9 @@ function renderStatus(s) {
   $('#sleepNote').textContent = s.sleepInMin > 0 ? `TV will sleep in about ${s.sleepInMin} min` : '';
   $('#weatherNote').textContent = s.weather ? `Now: ${s.weather}${s.city ? ' in ' + s.city : ''}` : '';
   if (document.activeElement !== $('#idle')) $('#idle').value = String(s.idle);
+  if (document.activeElement !== $('#bgSrc')) $('#bgSrc').value = s.bg || 'nyc';
+  if (document.activeElement !== $('#saverSrc')) $('#saverSrc').value = s.saver || 'nyc';
+  if (document.activeElement !== $('#album') && !$('#album').value) $('#album').value = s.album || '';
   if (document.activeElement !== $('#unit')) $('#unit').value = s.fahrenheit ? '1' : '0';
 }
 function refresh() { api('status').then(renderStatus, bad); }

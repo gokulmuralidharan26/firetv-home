@@ -77,9 +77,10 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
 
     private fun showNext() {
         Net.io.execute {
-            val list = Wallpapers.list()
+            val list = Wallpapers.list(context, Prefs.saverSource(context))
             if (list.isEmpty()) return@execute
-            val (url, cap) = list[idx++ % list.size]
+            val photo = list[idx++ % list.size]
+            val url = photo.url; val cap = photo.caption
             val bmp = Net.bitmap(context, url) ?: return@execute
             Weather.refresh(context)
             h.post {

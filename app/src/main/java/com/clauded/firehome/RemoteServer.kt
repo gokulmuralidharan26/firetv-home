@@ -48,7 +48,20 @@ class RemoteServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                     val city = p["city"]?.takeIf { it.isNotBlank() }?.let {
                         Weather.setCity(ctx, it).also { Weather.refresh(ctx) } ?: return json(JSONObject().put("error", "City not found"))
                     }
-                    json(JSONObject().put("ok", true).put("city", city ?: Prefs.city(ctx)))
+                    p["bg"]?.takeIf { it in Wallpapers.SOURCES }?.let { Prefs.setBgSource(ctx, it) }
+                    p["saver"]?.takeIf { it in Wallpapers.SOURCES }?.let { Prefs.setSaverSource(ctx, it) }
+                    var albumCount = -1
+                    p["album"]?.let { raw ->
+                        val link = raw.trim()
+                        if (link.isEmpty()) { Prefs.setAlbumUrl(ctx, ""); return@let }
+                        if (!(link.startsWith("https://photos.app.goo.gl/") || link.startsWith("https://photos.google.com/share/")))
+                            return json(JSONObject().put("error", "That isn't a Google Photos shared-album link"))
+                        albumCount = try { Wallpapers.googleAlbum(link).size } catch (e: Exception) { 0 }
+                        if (albumCount == 0) return json(JSONObject().put("error", "Couldn't find photos at that link. Is the album shared with \"anyone with the link\"?"))
+                        Prefs.setAlbumUrl(ctx, link); Wallpapers.forget("album")
+                        if (p["saver"] == null) Prefs.setSaverSource(ctx, "album")
+                    }
+                    json(JSONObject().put("ok", true).put("city", city ?: Prefs.city(ctx)).put("albumCount", albumCount))
                 }
                 "/api/apps" -> {
                     val favs = AppCatalog.resolveFavorites(ctx).map { it.pkg }.toSet()
@@ -76,6 +89,9 @@ class RemoteServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
             .put("city", Prefs.city(ctx))
             .put("idle", Prefs.idleMinutes(ctx))
             .put("fahrenheit", Prefs.fahrenheit(ctx))
+            .put("bg", Prefs.bgSource(ctx))
+            .put("saver", Prefs.saverSource(ctx))
+            .put("album", Prefs.albumUrl(ctx))
             .put("sleepInMin", if (sleepAt > 0) ((sleepAt - System.currentTimeMillis()) / 60_000 + 1) else 0))
     }
 

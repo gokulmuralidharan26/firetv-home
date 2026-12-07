@@ -59,7 +59,7 @@ class ui(private val c: Context) {
      * Uses the app's own TV banner when it has one; otherwise a tinted card with a symbol or name.
      */
     fun appIcon(label: String, color: Int, banner: Drawable?, widthDp: Int = 200, glyph: String? = null,
-                nameBelow: Boolean = true, onClick: () -> Unit): View {
+                nameBelow: Boolean = true, alwaysShowName: Boolean = false, onClick: () -> Unit): View {
         val w = dp(widthDp); val h = w * 3 / 5            // 5:3 like TV app icons
         val radius = dp(14).toFloat()
 
@@ -97,8 +97,9 @@ class ui(private val c: Context) {
         }
         card.addView(shine, FrameLayout.LayoutParams(w / 3, h * 2, Gravity.CENTER_VERTICAL))
 
-        val name = text(label, 15f, Color.WHITE, bold = true).apply {
-            gravity = Gravity.CENTER; alpha = 0f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        val restAlpha = if (alwaysShowName) 0.8f else 0f
+        val name = text(label, if (alwaysShowName) 14f else 15f, Color.WHITE, bold = true).apply {
+            gravity = Gravity.CENTER; alpha = restAlpha; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
 
         card.setOnFocusChangeListener { v, focused ->
@@ -115,7 +116,7 @@ class ui(private val c: Context) {
             } else {
                 v.animate().scaleX(1f).scaleY(1f).rotationX(0f).rotationY(0f).translationZ(0f)
                     .setInterpolator(DecelerateInterpolator()).setDuration(180).start()
-                name.animate().alpha(0f).translationY(0f).setDuration(120).start()
+                name.animate().alpha(restAlpha).translationY(0f).setDuration(120).start()
             }
         }
         card.setOnClickListener {

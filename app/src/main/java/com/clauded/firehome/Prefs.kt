@@ -19,6 +19,18 @@ object Prefs {
     fun fahrenheit(c: Context) = sp(c).getBoolean("f", true)
     fun setFahrenheit(c: Context, f: Boolean) = sp(c).edit().putBoolean("f", f).apply()
 
+    /**
+     * Where photos come from: "nyc" (New York skylines), "album" (your shared Google Photos album)
+     * or "daily" (photo of the day). The home-screen background and the screensaver are set separately.
+     */
+    fun bgSource(c: Context) = sp(c).getString("bgSource", "nyc") ?: "nyc"
+    fun setBgSource(c: Context, v: String) = sp(c).edit().putString("bgSource", v).apply()
+    fun saverSource(c: Context) = sp(c).getString("saverSource", null) ?: if (albumUrl(c).isNotEmpty()) "album" else "nyc"
+    fun setSaverSource(c: Context, v: String) = sp(c).edit().putString("saverSource", v).apply()
+
+    /** A Google Photos *shared album* link, e.g. https://photos.app.goo.gl/AbCd1234 */
+    fun albumUrl(c: Context) = sp(c).getString("album", "") ?: ""
+    fun setAlbumUrl(c: Context, v: String) = sp(c).edit().putString("album", v).apply()
 
     /** Briefly lets Amazon's own home through (used by the "Amazon Home" tile to reach its extras). */
     fun allowAmazonHomeUntil(c: Context) = sp(c).getLong("allowAmazon", 0L)

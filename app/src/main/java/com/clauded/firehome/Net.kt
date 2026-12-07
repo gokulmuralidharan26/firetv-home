@@ -13,10 +13,12 @@ import java.util.concurrent.Executors
 object Net {
     val io = Executors.newFixedThreadPool(3)
 
-    fun get(url: String): String {
+    fun get(url: String, browser: Boolean = false): String {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 8000; c.readTimeout = 10000
-        c.setRequestProperty("User-Agent", "FireHome/1.0")
+        c.connectTimeout = 8000; c.readTimeout = 15000; c.instanceFollowRedirects = true
+        c.setRequestProperty("User-Agent", if (browser)
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+        else "FireHome/1.0 (Fire TV home screen)")
         return c.inputStream.bufferedReader().use { it.readText() }
     }
 
@@ -39,26 +41,99 @@ object Net {
 }
 
 object Wallpapers {
-    @Volatile private var cached: List<Pair<String, String>> = emptyList()   // url to caption
+    data class Photo(val url: String, val caption: String)
 
-    /** Bing's photo-of-the-day archive (stunning, changes daily, no account) + random Picsum photos. */
-    fun list(): List<Pair<String, String>> {
-        if (cached.isNotEmpty()) return cached
-        val out = ArrayList<Pair<String, String>>()
+    val SOURCES = listOf("nyc", "album", "daily")
+    private class Cached(val at: Long, val key: String, val photos: List<Photo>)
+    private val cache = HashMap<String, Cached>()
+
+    /** Photos for a source, cached for 6 hours. Falls back to NYC skylines if a source comes back empty. */
+    fun list(ctx: Context, source: String): List<Photo> {
+        val key = if (source == "album") "album:" + Prefs.albumUrl(ctx) else source
+        synchronized(cache) {
+            cache[source]?.let { if (it.key == key && System.currentTimeMillis() - it.at < 6 * 3600_000L && it.photos.isNotEmpty()) return it.photos }
+        }
+        val photos = try {
+            when (source) {
+                "album" -> googleAlbum(Prefs.albumUrl(ctx))
+                "daily" -> daily()
+                else -> nycSkylines()
+            }
+        } catch (e: Exception) { emptyList() }
+        if (photos.isEmpty() && source != "nyc") return list(ctx, "nyc")
+        val shuffled = photos.shuffled()
+        synchronized(cache) { cache[source] = Cached(System.currentTimeMillis(), key, shuffled) }
+        return shuffled
+    }
+
+    fun forget(source: String) { synchronized(cache) { cache.remove(source) } }
+
+    /**
+     * New York City skyline photos from Wikimedia Commons (free to use, no account).
+     * Keeps only big landscape shots, and credits each photographer in the caption.
+     */
+    private fun nycSkylines(): List<Photo> {
+        val categories = listOf(
+            "Skylines of Manhattan", "Skylines of New York City", "Night skylines of New York City",
+            "Skylines of Lower Manhattan", "Skylines of Midtown Manhattan", "Manhattan skyline from Brooklyn",
+            "Manhattan skyline from New Jersey", "Views of Manhattan from the Top of the Rock",
+        )
+        val seen = HashSet<String>()
+        val out = ArrayList<Photo>()
+        for (cat in categories) {
+            try {
+                val url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=categorymembers" +
+                        "&gcmtype=file&gcmlimit=200&gcmtitle=" + URLEncoder.encode("Category:$cat", "UTF-8") +
+                        "&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=1920" +
+                        "&iiextmetadatafilter=ObjectName%7CArtist%7CLicenseShortName"
+                val pages = JSONObject(Net.get(url)).optJSONObject("query")?.optJSONObject("pages") ?: continue
+                for (k in pages.keys()) {
+                    val ii = pages.getJSONObject(k).optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
+                    val w = ii.optInt("width"); val h = ii.optInt("height")
+                    if (w < 1600 || h == 0) continue
+                    val ratio = w.toDouble() / h
+                    if (ratio < 1.3 || ratio > 2.1) continue           // skip panoramas and portrait shots
+                    val thumb = ii.optString("thumburl")
+                    if (thumb.isEmpty() || !seen.add(thumb)) continue
+                    val md = ii.optJSONObject("extmetadata")
+                    fun meta(n: String) = md?.optJSONObject(n)?.optString("value")?.let { stripHtml(it) } ?: ""
+                    val title = meta("ObjectName").ifEmpty { pages.getJSONObject(k).optString("title").removePrefix("File:").substringBeforeLast('.') }
+                    val credit = listOf(meta("Artist"), meta("LicenseShortName")).filter { it.isNotBlank() }.joinToString(", ")
+                    out += Photo(thumb, if (credit.isEmpty()) title else "$title  ·  Photo: $credit")
+                }
+            } catch (_: Exception) {}
+        }
+        return out
+    }
+
+    /**
+     * Photos from a Google Photos *shared album* link. Google's Photos API no longer lets apps
+     * read your library, but a shared album's public web page lists its photos, so we read that.
+     * If Google changes that page this may need an update.
+     */
+    fun googleAlbum(link: String): List<Photo> {
+        if (link.isBlank()) return emptyList()
+        val html = Net.get(link, browser = true)
+        val ids = Regex("""https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_\-]{20,}""").findAll(html)
+            .map { it.value }.distinct().toList()
+        return ids.map { Photo("$it=w1920-h1080", "") }
+    }
+
+    private fun daily(): List<Photo> {
+        val out = ArrayList<Photo>()
         try {
             val arr = JSONObject(Net.get("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US"))
                 .getJSONArray("images")
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out += ("https://www.bing.com" + o.getString("urlbase") + "_1920x1080.jpg") to
-                        o.optString("copyright").substringBefore(" (©")
+                out += Photo("https://www.bing.com" + o.getString("urlbase") + "_1920x1080.jpg",
+                    o.optString("copyright").substringBefore(" (©"))
             }
         } catch (_: Exception) {}
-        val seed = System.currentTimeMillis() / 86_400_000
-        for (i in 0 until 12) out += "https://picsum.photos/seed/fh$seed-$i/1920/1080" to ""
-        cached = out.shuffled()
-        return cached
+        return out
     }
+
+    private fun stripHtml(s: String) = s.replace(Regex("<[^>]*>"), "").replace("&amp;", "&").replace("&nbsp;", " ").trim()
 }
 
 object Weather {

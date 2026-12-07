@@ -184,17 +184,17 @@ class MainActivity : Activity() {
             setMargins(u.dp(6), u.dp(10), u.dp(6), u.dp(6))
         })
         // Built-in tiles first, then every other installed app
-        addToGrid(u.appIcon("Phone Remote", 0xFF2C3E66.toInt(), null, 140, glyph = "📱") { showRemotePanel() })
-        addToGrid(u.appIcon("Screensaver", 0xFF3D2C66.toInt(), null, 140, glyph = "🌄") { startScreensaver() })
-        addToGrid(u.appIcon("Settings", 0xFF3A3D45.toInt(), null, 140, glyph = "⚙️") {
+        addToGrid(u.appIcon("Phone Remote", 0xFF2C3E66.toInt(), null, 140, glyph = "📱", alwaysShowName = true) { showRemotePanel() })
+        addToGrid(u.appIcon("Screensaver", 0xFF3D2C66.toInt(), null, 140, glyph = "🌄", alwaysShowName = true) { startScreensaver() })
+        addToGrid(u.appIcon("Settings", 0xFF3A3D45.toInt(), null, 140, glyph = "⚙️", alwaysShowName = true) {
             Prefs.allowAmazonHomeFor(this, 60_000)
             startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })
-        addToGrid(u.appIcon("Setup & Tune-up", 0xFF1F4D45.toInt(), null, 140, glyph = "🛠️") {
+        addToGrid(u.appIcon("Setup & Tune-up", 0xFF1F4D45.toInt(), null, 140, glyph = "🛠️", alwaysShowName = true) {
             startActivity(Intent(this, SetupActivity::class.java))
         })
         for (app in AppCatalog.allApps(this).filter { it.pkg !in favPkgs })
-            addToGrid(u.appIcon(app.label, app.color, app.banner, 140) { AppCatalog.launch(this, app.pkg) })
+            addToGrid(u.appIcon(app.label, app.color, app.banner, 140, alwaysShowName = true) { AppCatalog.launch(this, app.pkg) })
 
         (dock.getChildAt(0) as? ViewGroup)?.getChildAt(0)?.requestFocus()
     }
@@ -251,9 +251,9 @@ class MainActivity : Activity() {
 
     private fun showNextBg() = Net.io.execute {
         Weather.refresh(this)
-        val list = Wallpapers.list()
+        val list = Wallpapers.list(this, Prefs.bgSource(this))
         if (list.isEmpty()) return@execute
-        val bmp = Net.bitmap(this, list[wpIndex++ % list.size].first) ?: return@execute
+        val bmp = Net.bitmap(this, list[wpIndex++ % list.size].url) ?: return@execute
         h.post {
             val next = if (frontBg === bgA) bgB else bgA
             next.setImageBitmap(bmp); next.scaleX = 1.04f; next.scaleY = 1.04f

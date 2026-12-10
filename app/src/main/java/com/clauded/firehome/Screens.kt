@@ -150,6 +150,7 @@ class SetupActivity : Activity() {
         fun btn(label: String, action: () -> Unit) = buttons.addView(PillButton(this, label, action),
             LinearLayout.LayoutParams(-2, -2).apply { rightMargin = D.dp(this@SetupActivity, 12) })
         btn("Run Tune-up") { runAsync { Tuneup.run(this, ::append) } }
+        btn("Check for Update") { runAsync { Updater.run(this, ::append) } }
         btn("Test Connection") {
             runAsync { append(if (SelfAdb.isWorking()) "✓ ADB works. The remote and tune-up are ready." else "✗ Can't reach ADB. See the steps above.") }
         }

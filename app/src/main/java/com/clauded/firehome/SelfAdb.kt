@@ -56,6 +56,17 @@ object SelfAdb {
         try { shell(cmd) } catch (e: Exception) { Log.w(TAG, "shell failed: $cmd", e) }
     }
 
+    /** Copies a file onto the TV where the shell can read it (e.g. /data/local/tmp). */
+    @Synchronized
+    fun push(file: File, remotePath: String) {
+        try { connection().push(file, remotePath) }
+        catch (e: Exception) {
+            try { conn?.close() } catch (_: Exception) {}
+            conn = null
+            connection().push(file, remotePath)
+        }
+    }
+
     fun isWorking(): Boolean = try { shell("echo ok").trim() == "ok" } catch (e: Exception) { false }
 
     fun key(code: Int) = shellAsync("input keyevent $code")

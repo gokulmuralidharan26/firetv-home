@@ -78,6 +78,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 - **Hold OK on a home app:** Move it with the arrows (OK to drop) or Remove from Home.
 - **Hold OK in All Apps:** Add to Home / Remove from Home, or Hide from All Apps.
 - **Appstore:** use the Appstore button in All Apps (or a "Get in Appstore" tile). FireHome steps aside while you browse and install.
+- **Updates:** Setup › Check for Update on the TV, or More › Check for update on the phone remote. FireHome downloads the newest version from this repo and installs itself (needs ADB Debugging on). To publish one, bump the version, put the APK in `dist/` and update `dist/version.json`.
 - **Escape hatch:** press **Back 10 times** on the home screen to pause FireHome and go to Amazon's home. Opening FireHome again turns it back on.
 
 ## How it works (and the honest limits)

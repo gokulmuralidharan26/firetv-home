@@ -127,6 +127,10 @@
   <div class="row r3" style="grid-template-columns:1fr"><button id="saveAlbum" style="font-size:16px">Use this album</button></div>
   <p class="note">In Google Photos: open the album › Share › Create link, then paste it here. Anyone with the link can see the album.</p>
 
+  <h2>FireHome</h2>
+  <div class="row r3" style="grid-template-columns:1fr"><button id="update" style="font-size:16px">Check for update</button></div>
+  <p class="note" id="updateNote"></p>
+
   <h2>Weather</h2>
   <input id="city" placeholder="City or ZIP code" autocomplete="off">
   <select id="unit"><option value="1">Fahrenheit</option><option value="0">Celsius</option></select>
@@ -220,6 +224,11 @@ $('#saveSettings').onclick = () => api('settings', { city: $('#city').value, f: 
 
 $('#bgSrc').onchange = e => api('settings', { bg: e.target.value }).then(() => toast('Background updated'));
 $('#saverSrc').onchange = e => api('settings', { saver: e.target.value }).then(() => toast('Screensaver updated'));
+$('#update').onclick = () => {
+  $('#updateNote').textContent = 'Checking…';
+  api('update').then(r => { $('#updateNote').textContent = (r.log || '').split('\n').pop() || 'Done'; },
+    () => { $('#updateNote').textContent = 'Installing… FireHome will be back in a few seconds.'; });
+};
 $('#saveAlbum').onclick = () => {
   const link = $('#album').value.trim();
   toast('Checking album…');

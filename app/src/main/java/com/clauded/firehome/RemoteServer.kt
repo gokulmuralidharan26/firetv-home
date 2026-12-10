@@ -41,6 +41,12 @@ class RemoteServer(private val ctx: Context, port: Int) : NanoHTTPD(port) {
                 "/api/wallpaper" -> {
                     SelfAdb.shellAsync("am start -n ${ctx.packageName}/.ScreensaverActivity"); ok()
                 }
+                "/api/update" -> {
+                    val msgs = java.util.Collections.synchronizedList(ArrayList<String>())
+                    val t = Thread { Updater.run(ctx) { msgs += it } }
+                    t.start(); t.join(25_000)        // long enough to report "up to date" or "installing"
+                    json(JSONObject().put("log", msgs.joinToString("\n")))
+                }
                 "/api/sleep" -> { RemoteService.instance?.setSleepTimer(p["min"]?.toIntOrNull() ?: 0); status() }
                 "/api/settings" -> {
                     p["idle"]?.toIntOrNull()?.let { Prefs.setIdleMinutes(ctx, it) }

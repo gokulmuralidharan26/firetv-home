@@ -36,6 +36,17 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
     private var idx = 0
     private var front = a
     private var city: CityScape? = null
+    private val qr = ImageView(ctx).apply {
+        clipToOutline = true
+        background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = ui(ctx).dp(10).toFloat() }
+        val pad = ui(ctx).dp(6); setPadding(pad, pad, pad, pad)
+    }
+    private val remoteCard = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; alpha = 0.9f
+        addView(qr, LinearLayout.LayoutParams(ui(ctx).dp(96), ui(ctx).dp(96)))
+        addView(ui(ctx).text("Phone remote", 12f, 0xCCFFFFFF.toInt()).apply { setPadding(0, ui(ctx).dp(8), 0, 0) })
+    }
+    private var url = ""
     private val scrim = View(ctx).apply {
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(0x66000000, 0x00000000, 0x00000000, 0x88000000.toInt()))
@@ -55,6 +66,10 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
             setMargins(0, ui(ctx).dp(40), ui(ctx).dp(56), 0)
         })
         // Where the photo was taken, bottom-left
+        // Phone remote QR, small, bottom-right
+        addView(remoteCard, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, ui(ctx).dp(56), ui(ctx).dp(44))
+        })
         addView(caption, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
             setMargins(ui(ctx).dp(56), 0, ui(ctx).dp(200), ui(ctx).dp(44))
         })
@@ -69,6 +84,13 @@ class AmbientView(ctx: Context) : FrameLayout(ctx) {
             val np = NowPlaying.current(context)
             playing.text = if (np != null && np.playing) "♪  ${np.title}${if (np.artist.isNotEmpty()) " — " + np.artist else ""}" else ""
             playing.visibility = if (playing.text.isEmpty()) GONE else VISIBLE
+            val u = RemoteInfo.url()
+            if (u != url) { url = u; qr.setImageBitmap(RemoteInfo.qr(u, ui(context).dp(84))) }
+            remoteCard.visibility = if (u.contains("no-network")) GONE else VISIBLE
+            // Nudge the card a few pixels each minute so it never sits in one spot for hours
+            val m = (now.time / 60_000L).toInt()
+            remoteCard.translationX = ((m * 7) % 13 - 6) * resources.displayMetrics.density
+            remoteCard.translationY = ((m * 5) % 11 - 5) * resources.displayMetrics.density
             h.postDelayed(this, 1000)
         }
     }
